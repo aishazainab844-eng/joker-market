@@ -205,7 +205,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
         <div class="panel"><h3>Products awaiting review</h3><div id="adminProducts"></div></div>
         <div class="panel" id="cjPanel"><h3>CJ Product Search</h3><button onclick="cjSearch(true)">Test CJ Connection</button><p><input id="cjKeyword" placeholder="Search phones, shoes, clothes" maxlength="100"><button onclick="cjSearch(false)">Search CJ</button></p><p id="cjStatus" role="status"></p><div id="cjResults" class="cj-results"></div><small>Supplier catalogue preview only. Shipping and selling prices must be reviewed before publishing.</small></div>
       </div>
-      <aside class="admin-ai"><div id="aiPanel" class="ai-panel"><h2>🤖 AI Sales Agent</h2><h3>Joker AI Assistant</h3><p>Use the connection test to check whether Gemini can send a reply.</p><b id="aiConnectionStatus">Not tested</b><p><button id="aiTestButton" onclick="testJokerAI()">Test AI Connection</button></p><p id="aiTestResult" role="status" aria-live="polite"></p></div><div class="panel"><h3>AI Activity (Live)</h3><p>No connected AI activity.</p></div><div class="panel"><h3>AI Agent Status</h3><p>Auto reply: Off</p><p>Auto order processing: Off</p><p>Auto delivery tracking: Off</p><p>Auto promotion: Off</p></div></aside>
+      <aside class="admin-ai"><div id="aiPanel" class="ai-panel"><h2>🤖 AI Sales Agent</h2><h3>Joker AI Assistant</h3><p>Use the connection test to check whether Gemini can send a reply.</p><b id="aiConnectionStatus">Not tested</b><p><button id="aiTestButton" onclick="testJokerAI()">Test AI Connection</button></p><p id="aiTestResult" role="status" aria-live="polite"></p><section id="dropTools"><h3>Dropshipping marketing studio</h3><p>Enter verified product details. AI drafts must be reviewed before publishing.</p><label>Product name<input id="dropName" maxlength="120"></label><label>Verified features and delivery details<textarea id="dropFacts" maxlength="800" rows="4"></textarea></label><label>Supplier cost (NGN)<input id="dropCost" type="number" min="0" step="0.01"></label><label>Shipping, fees and other costs (NGN)<input id="dropFees" type="number" min="0" step="0.01"></label><label>Selling price (NGN)<input id="dropPrice" type="number" min="0" step="0.01"></label><p><button type="button" onclick="dropCalculate()">Calculate estimated profit</button></p><p id="dropProfit" role="status"></p><p><button type="button" id="dropGenerate" onclick="dropMarketing()">Generate AI marketing drafts</button></p><textarea id="dropDraft" rows="8" aria-label="Editable marketing drafts"></textarea><p id="dropStatus" role="status"></p></section></div><div class="panel"><h3>AI Activity (Live)</h3><p>No connected AI activity.</p></div><div class="panel"><h3>AI Agent Status</h3><p>Auto reply: Off</p><p>Auto order processing: Off</p><p>Auto delivery tracking: Off</p><p>Auto promotion: Off</p></div></aside>
     </div>
     <div class="panel" id="websiteRatings"><h3>Website ratings</h3><p id="adminRatingSummary" role="status">Loading…</p></div>
   </div>
@@ -1255,6 +1255,30 @@ async function initialize() {
 el("playDialog").addEventListener("close", () => {
   if (el("home").classList.contains("active")) showShopSpins();
 });
+window.dropCalculate=function(){
+if(!adminAccess)return;
+const fields=["dropCost","dropFees","dropPrice"].map(id=>el(id).value);
+const nums=fields.map(Number);
+if(fields.some(v=>v.trim()==="")||nums.some(v=>!Number.isFinite(v)||v<0)){el("dropProfit").textContent="Enter all three non-negative amounts.";return;}
+const [cost,fees,price]=nums;
+el("dropProfit").textContent="Estimated profit per completed sale: "+naira(price-cost-fees)+" (not actual earnings).";
+};
+window.dropMarketing=async function(){
+if(!adminAccess)return;
+const name=el("dropName").value.trim(),facts=el("dropFacts").value.trim();
+const status=el("dropStatus"),button=el("dropGenerate");
+if(!name||!facts){status.textContent="Enter product name and verified facts first.";return;}
+button.disabled=true;status.textContent="Generating draft…";
+try{
+const {data:s}=await db.auth.getSession();
+if(!s.session)throw Error("Sign in again.");
+const message="Draft a product description, TikTok caption and 20-second video script for Joker Market in Nigeria. Use only verified facts below; do not invent discounts, stock, delivery promises or reviews. Product: "+name+"; verified facts: "+facts;
+const {data,error}=await db.functions.invoke("joker-ai",{body:{message},headers:{Authorization:"Bearer "+s.session.access_token}});
+if(error)throw error;
+if(typeof data?.reply!=="string"||!data.reply.trim())throw Error("No AI reply received.");
+el("dropDraft").value=data.reply;status.textContent="Draft ready. Review before publishing.";
+}catch(e){status.textContent=e.message||"AI connection failed.";}finally{button.disabled=false;}
+};
 document.addEventListener("DOMContentLoaded", initialize);
 </script>
 </body>
