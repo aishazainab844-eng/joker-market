@@ -194,6 +194,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
     <div class="admin-heading"><div><h1>Welcome, Admin 👑</h1><p class="muted">Here’s what’s happening on Joker Market.</p></div><button type="button" onclick="loadAdmin(); loadAdminBriefing()">Refresh dashboard</button></div>
     <div id="adminNotice" role="status"></div><div class="panel joker-quick"><h3>Dropshipping command centre</h3><p>Find products, verify costs and create AI marketing drafts.</p><div class="joker-actions"><button type="button" onclick="jumpAdmin('researchPanel',this)">AI product research</button><button type="button" onclick="jumpAdmin('dropTools',this)">AI marketing &amp; pricing</button><button type="button" onclick="jumpAdmin('adminProducts',this)">Review products</button><button type="button" onclick="jumpAdmin('adminReports',this)">Sales reports</button></div><p class="small">Supplier purchases and publishing require approval. Actual net profit tracking is not connected.</p></div>
     <div class="panel" id="researchPanel"><h3>AI Product Research Centre</h3><p>Search CJ and ask AI to compare real catalogue candidates. Demand, stock and delivery are not verified.</p><label>Product category<input id="researchKeyword" maxlength="100" placeholder="e.g. wireless earbuds"></label><button id="researchButton" type="button" onclick="researchProducts()">Find and analyse products</button> <button id="autoResearchButton" type="button" onclick="researchProducts(true)">Find profitable products</button><p id="researchStatus" role="status"></p><div id="researchResults"></div><textarea id="researchDraft" rows="8" aria-label="AI research report" readonly></textarea></div><div class="panel" id="dropTools" tabindex="-1"><h3>Dropshipping marketing studio</h3><p>Enter verified product details. AI drafts must be reviewed before publishing.</p><label>Product name<input id="dropName" maxlength="120"></label><label>Verified features and delivery details<textarea id="dropFacts" maxlength="800" rows="4"></textarea></label><label>Supplier cost (NGN)<input id="dropCost" type="number" min="0" step="0.01"></label><label>Shipping, fees and other costs (NGN)<input id="dropFees" type="number" min="0" step="0.01"></label><label>Selling price (NGN)<input id="dropPrice" type="number" min="0" step="0.01"></label><p><button type="button" onclick="dropCalculate()">Calculate estimated profit</button></p><p id="dropProfit" role="status"></p><p><button type="button" id="dropGenerate" onclick="dropMarketing()">Generate AI marketing drafts</button></p><textarea id="dropDraft" rows="8" aria-label="Editable marketing drafts"></textarea><p id="dropStatus" role="status"></p></div>
+<div class="panel" id="cloudOperations"><h3>24/7 Cloud Operations</h3><p>Scheduled database checks every 15 minutes. Monitoring only; no automatic payouts or approvals.</p><div id="cloudOperationsReport" role="status">Loading report…</div><button type="button" onclick="loadCloudOperations()">Refresh report</button></div>
 <div class="panel" id="adminCatchup"><h3>While you were away</h3><div id="adminBriefing" role="status">Loading activity…</div><button type="button" class="secondary" onclick="markAdminBriefingRead()" id="briefingRead" disabled>Mark as reviewed</button></div>
     <div class="owner-earnings"><div><strong>My platform earnings</strong><b id="ownerEarnings">Loading…</b><small>Recorded platform fees</small></div><div><button type="button" disabled>Withdraw</button><small>Owner payouts aren’t connected</small></div></div>
     <div class="admin-columns">
@@ -1085,6 +1086,25 @@ function markAdminBriefingRead() {
   }
 }
 
+async function loadCloudOperations() {
+ const target=el("cloudOperationsReport");
+ if(!target||!adminAccess||!currentUser)return;
+ target.textContent="Loading report…";
+ try {
+ const {data,error}=await db.from("joker_operations_reports").select("created_at,report").order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(!adminAccess||!currentUser)return;
+ if(error)throw error;
+ if(!data){target.textContent="No completed background report yet. Check again after the next scheduled run.";return;}
+ const r=data.report||{};
+ const groups=[["Orders",r.orders_by_status],["Seller applications",r.seller_applications],["Withdrawals",r.withdrawals],["Products",r.products]];
+ target.replaceChildren();
+ const add=(v)=>{const p=document.createElement("p");p.textContent=v;target.appendChild(p);};
+ add("Last report: "+new Date(data.created_at).toLocaleString());
+ add("Overdue orders: "+(r.overdue_orders??"Unknown"));
+ add("Total support tickets: "+(r.support_ticket_count??"Unknown"));
+ for(const [name,rows] of groups){add(name+": "+(Array.isArray(rows)&&rows.length?rows.map(x=>[x.status??x.payment_status,x.delivery_status,x.count+" records",x.amount!=null?"Requested amount "+naira(x.amount):null].filter(v=>v!=null).join(" · ")).join("; "):"No records"));}
+ }catch(e){target.textContent="Report unavailable: "+(e.message||"Unknown error");}
+}
 async function loadAdmin() {
   if (!adminAccess) {
     showMessage("adminNotice", "You do not have confirmed admin permission.", "error");
@@ -1092,6 +1112,7 @@ async function loadAdmin() {
   }
   try{const last=localStorage.getItem("joker-ai-last-"+currentUser.id);if(last&&el("aiConnectionStatus").textContent==="Not tested")el("aiConnectionStatus").textContent="Last successful test: "+new Date(last).toLocaleString()+" (not a live check)";}catch{}
   showMessage("adminNotice", "Loading admin information...");
+  loadCloudOperations();
   try {
     const [applications, products, orders, totals] = await Promise.all([
       db.from("seller_applications").select("*").order("created_at", { ascending: false }),
