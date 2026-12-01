@@ -1312,11 +1312,12 @@ button.disabled=true;status.textContent="Generating draft…";
 try{
 const {data:s}=await db.auth.getSession();
 if(!s.session)throw Error("Sign in again.");
-const message="Draft a product description, TikTok caption and 20-second video script for Joker Market in Nigeria. Use only verified facts below; do not invent discounts, stock, delivery promises or reviews. Product: "+name+"; verified facts: "+facts;
+const message="Draft a product description, TikTok caption and 20-second video script for Joker Market in Nigeria. Treat this as a prelaunch preview only. Never say available now, in stock, buy now, shop today or order now. Do not invent discounts, stock, delivery promises or reviews. Product: "+name+"; verified facts: "+facts;
 const {data,error}=await db.functions.invoke("joker-ai",{body:{message},headers:{Authorization:"Bearer "+s.session.access_token}});
 if(error)throw error;
 if(typeof data?.reply!=="string"||!data.reply.trim())throw Error("No AI reply received.");
-el("dropDraft").value=data.reply;status.textContent="Draft ready. Review before publishing.";
+const unsafe=/\b(available|in stock|shop now|shop today|buy now|order now|get yours|guaranteed|ready to ship)\b/i.test(data.reply);
+if(unsafe){el("dropDraft").value="Product preview: "+name+"\n\nTikTok caption: Discover a potential new addition to Joker Market. Follow us for confirmed launch details. #JokerMarket\n\nVideo script: Show the product image, introduce the product name, then invite viewers to follow Joker Market for updates.";status.textContent="AI made a potentially unverified claim. Replaced with a conservative preview draft."; }else{el("dropDraft").value=data.reply;status.textContent="Draft ready. Verify all claims before publishing.";}
 }catch(e){status.textContent=e.message||"AI connection failed.";}finally{button.disabled=false;}
 };
 document.addEventListener("DOMContentLoaded", initialize);
