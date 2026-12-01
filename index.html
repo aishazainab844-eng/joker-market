@@ -825,8 +825,8 @@ function renderSellerTools() {
     <div class="seller-content">
       <div class="seller-heading"><div><h2>Seller Dashboard</h2><p>Manage your store, orders and earnings.</p></div><button type="button" onclick="openSellerProductForm()">+ Add product</button></div><div class="seller-welcome"><h3>Welcome to your Joker Market store</h3><p>Manage your business in one place.</p><button type="button" onclick="loadSellerDashboard()">Refresh dashboard</button></div>
       <div class="seller-metrics">
-        <div class="panel">Available balance<strong>Unavailable</strong></div>
-        <div class="panel">Pending earnings<strong>Unavailable</strong></div>
+        <div class="panel">Recorded net balance<strong id="sellerNetBalance">Loading…</strong></div>
+        <div class="panel">Pending ledger earnings<strong id="sellerPendingBalance">Loading…</strong></div>
         <div class="panel">Orders<strong id="sellerOrderCount">…</strong></div>
         <div class="panel">Approved products<strong id="sellerProductCount">…</strong></div>
       </div>
@@ -884,10 +884,20 @@ async function loadSellerDashboard() {
   el("sellerOrderCount").textContent = count.count ?? "Unavailable";
   for(const [id,r] of [["sellerTotalProducts",allProducts],["sellerPendingProducts",pendingProducts],["sellerWithdrawalCount",withdrawals]])el(id).textContent=r.error||r.count==null?"Unavailable":r.count;
   loadSellerWalletHistory(userId);
+  loadSellerWalletSummary(userId);
   el("sellerOrderList").innerHTML = orders.error ? "Could not load your orders." :
     (orders.data || []).map(renderSellerDelivery).join("") || "Delivery instructions will appear here when you receive an order.";
 }
 
+async function loadSellerWalletSummary(userId){
+  const net=el("sellerNetBalance"), pending=el("sellerPendingBalance");
+  if(!net||!pending||!sellerAccess||currentUser?.id!==userId)return;
+  const {data,error}=await db.rpc("my_seller_wallet_summary");
+  if(!sellerAccess||currentUser?.id!==userId||net!==el("sellerNetBalance"))return;
+  const row=data?.[0];
+  net.textContent=error||!row?"Unavailable":naira(row.recorded_net);
+  pending.textContent=error||!row?"Unavailable":naira(row.pending_net);
+}
 async function loadSellerWalletHistory(userId) {
   const target=el("sellerWalletHistory");
   if(!target || !sellerAccess || currentUser?.id!==userId) return;
