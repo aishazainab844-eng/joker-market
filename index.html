@@ -835,7 +835,7 @@ function renderSellerTools() {
           <select id="sellerProductFilter" aria-label="Filter products" onchange="loadSellerDashboard()"><option value="">All products</option><option value="pending">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
           <div id="sellerProductList" role="status">Loading…</div>
         </div>
-        <div class="panel" id="sellerWallet"><h3>Seller wallet</h3><button type="button" disabled>Withdraw</button><p class="small">Seller payouts aren’t connected. The release window is three days after confirmed delivery.</p></div>
+        <div class="panel" id="sellerWallet"><h3>Seller wallet</h3><div id="sellerWalletHistory" role="status">Loading recorded transactions…</div><button type="button" disabled>Withdraw</button><p class="small">Seller payouts aren’t connected. The release window is three days after confirmed delivery.</p></div>
       </div>
       <div class="seller-columns"><div class="panel" id="sellerIdentity"><h3>Identity verification</h3><p>BVN/NIN verification provider is not connected. Do not enter identity numbers until secure verification is available.</p></div><div class="panel" id="sellerHelp"><h3>AI Seller Assistant</h3><p>Order and delivery guidance is available below. Automatic AI replies are not connected.</p><button type="button" onclick="document.getElementById('sellerRecent').scrollIntoView()">View delivery guidance</button></div></div><details class="panel" id="sellerProductForm"><summary>Add product</summary>
     <label for="newProductName">Product name</label><input id="newProductName" placeholder="Product name">
@@ -883,8 +883,20 @@ async function loadSellerDashboard() {
   el("sellerProductCount").textContent = approved.count ?? "Unavailable";
   el("sellerOrderCount").textContent = count.count ?? "Unavailable";
   for(const [id,r] of [["sellerTotalProducts",allProducts],["sellerPendingProducts",pendingProducts],["sellerWithdrawalCount",withdrawals]])el(id).textContent=r.error||r.count==null?"Unavailable":r.count;
+  loadSellerWalletHistory(userId);
   el("sellerOrderList").innerHTML = orders.error ? "Could not load your orders." :
     (orders.data || []).map(renderSellerDelivery).join("") || "Delivery instructions will appear here when you receive an order.";
+}
+
+async function loadSellerWalletHistory(userId) {
+  const target=el("sellerWalletHistory");
+  if(!target || !sellerAccess || currentUser?.id!==userId) return;
+  const result=await db.from("seller_wallet_entries").select("entry_type,amount,created_at").eq("seller_id",userId).order("created_at",{ascending:false}).limit(20);
+  if(!sellerAccess || currentUser?.id!==userId || target!==el("sellerWalletHistory")) return;
+  if(result.error){target.textContent="Wallet history unavailable. Please refresh.";return;}
+  const labels={pending_credit:"Pending earnings",available_credit:"Released earnings",withdrawal_debit:"Withdrawal",refund_debit:"Refund"};
+  target.innerHTML="<p class='small'>Latest 20 recorded transactions</p>"+(result.data||[]).map(entry=>`<div class="seller-list-row"><strong>${escapeHtml(labels[entry.entry_type]||entry.entry_type)} · ${naira(entry.amount)}</strong><small>${escapeHtml(new Date(entry.created_at).toLocaleDateString("en-NG"))}</small></div>`).join("");
+  if(!result.data?.length)target.textContent="No wallet transactions recorded yet.";
 }
 
 function renderSellerDelivery(order) {
