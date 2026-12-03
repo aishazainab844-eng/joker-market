@@ -753,11 +753,10 @@ async function placeOrder() {
       }
     });
     if (error) throw error;
-    if (data && data.url) {
-      location.href = data.url;
-      return;
-    }
-    showMessage("cartNotice", data?.message || "Checkout request sent. Check My orders for an update.", "success");
+    if (!data?.success || !data?.payment_url) throw new Error("Payment link unavailable.");
+    const paymentUrl = new URL(data.payment_url);
+    if (paymentUrl.protocol !== "https:" || paymentUrl.hostname !== "checkout.paystack.com") throw new Error("Invalid payment link.");
+    location.assign(paymentUrl.href);
   } catch (error) {
     showMessage("cartNotice", "Checkout failed: " + error.message, "error");
   }
