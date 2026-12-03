@@ -229,6 +229,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
       <aside class="admin-ai"><div id="aiPanel" class="ai-panel"><h2>🤖 AI Sales Agent</h2><h3>Joker AI Assistant</h3><p>Use the connection test to check whether Gemini can send a reply.</p><b id="aiConnectionStatus">Not tested</b><p><button id="aiTestButton" onclick="testJokerAI()">Test AI Connection</button></p><p id="aiTestResult" role="status" aria-live="polite"></p></div><div class="panel"><h3>AI Activity (Live)</h3><p>No connected AI activity.</p></div><div class="panel"><h3>AI Agent Status</h3><p>Auto reply: Off</p><p>Auto order processing: Off</p><p>Auto delivery tracking: Off</p><p>Auto promotion: Off</p></div></aside>
     </div>
     <nav class="joker-bottom" aria-label="Quick admin navigation"><button type="button" onclick="jumpAdmin('adminOverview',this)">Home</button><button type="button" onclick="jumpAdmin('cjPanel',this)">Products</button><button type="button" onclick="showPage('aiCommand')">AI Agent</button><button type="button" onclick="jumpAdmin('adminOrders',this)">Orders</button><button type="button" onclick="jumpAdmin('adminReports',this)">Reports</button></nav>
+    <div class="panel" id="globalMarketPanel"><h3>Global market management</h3><p>Country readiness and transaction availability. Nigeria is the first launch market.</p><button type="button" onclick="loadGlobalMarkets()">Refresh countries</button><div id="globalMarketList" role="status" aria-live="polite">Loading countries…</div></div>
     <div class="panel" id="websiteRatings"><h3>Website ratings</h3><p id="adminRatingSummary" role="status">Loading…</p></div>
   </div>
 </div>
@@ -1191,6 +1192,15 @@ async function loadDashboardSummary(){
  el("dashScheduler").textContent=cloud.error?"Unavailable":r?"Report received":"Awaiting report";
  el("dashCloud").textContent=r?"Last report: "+new Date(cloud.data.created_at).toLocaleString()+" · Overdue orders: "+r.overdue_orders+" · Support tickets: "+r.support_ticket_count:"No report available.";
 }
+async function loadGlobalMarkets() {
+  if (!adminAccess || !currentUser) return;
+  const out=el("globalMarketList"); if(!out)return;
+  out.textContent="Loading countries…";
+  const {data,error}=await db.from("marketplace_markets").select("country_code,country_name,currency_code,launch_market,buying_enabled,selling_enabled,payments_ready,identity_ready,shipping_ready,compliance_ready").order("launch_market",{ascending:false}).order("country_name");
+  if(!adminAccess || !currentUser)return;
+  if(error){out.textContent="Country settings unavailable. Please retry.";return;}
+  out.innerHTML=(data||[]).map(m=>`<div style="border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0"><strong>${escapeHtml(m.country_name)} · ${escapeHtml(m.currency_code)}</strong><p>${m.launch_market?"First launch market":"Expansion market"} · Buying: ${m.buying_enabled?"Enabled":"Disabled"} · Selling: ${m.selling_enabled?"Enabled":"Disabled"}</p><small>Payments: ${m.payments_ready?"Ready":"Pending"} · Identity: ${m.identity_ready?"Ready":"Pending"} · Shipping: ${m.shipping_ready?"Ready":"Pending"} · Compliance: ${m.compliance_ready?"Ready":"Pending"}</small></div>`).join("")||"No markets configured.";
+}
 async function loadAdmin() {
   if (!adminAccess) {
     showMessage("adminNotice", "You do not have confirmed admin permission.", "error");
@@ -1198,6 +1208,7 @@ async function loadAdmin() {
   }
   try{const last=localStorage.getItem("joker-ai-last-"+currentUser.id);if(last&&el("aiConnectionStatus").textContent==="Not tested")el("aiConnectionStatus").textContent="Last successful test: "+new Date(last).toLocaleString()+" (not a live check)";}catch{}
   loadTestFinance();
+  loadGlobalMarkets().catch(()=>{const out=el("globalMarketList");if(out)out.textContent="Unable to load countries.";});
   showMessage("adminNotice", "Loading admin information...");
   loadDashboardSummary().catch(()=>{});
   try {
