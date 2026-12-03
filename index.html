@@ -190,8 +190,8 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
 
   <section id="account">
     <div class="panel buyer-account-head"><h2>My account</h2><div id="accountDetails">Sign in to view your account.</div><div class="buyer-account-actions"><button onclick="loadMyOrders();el('buyerOrders').scrollIntoView()">My orders</button><button onclick="showPage('support')">Help &amp; refunds</button><button onclick="showPage('cart')">My cart</button></div></div>
-    <div class="panel" id="sellerApplicationPanel">
-      <h3>Become a seller</h3><p class="muted">Submit your business details for review.</p>
+    <div class="panel hidden" id="sellerApplicationPanel">
+      <h3>Invited seller registration</h3><label>Invitation code<input id="sellerInviteCode" autocomplete="off" placeholder="Private invitation code"></label><label><input id="sellerAdult" type="checkbox" style="width:auto"> I confirm I am at least 18 years old.</label><p class="muted">Submit your business details for review.</p>
       <label for="businessName">Business name</label><input id="businessName" placeholder="Business name">
       <label for="businessPhone">Business phone</label><input id="businessPhone" type="tel" placeholder="Business contact phone">
       <label for="businessDescription">Business description</label><textarea id="businessDescription" placeholder="Tell us about your business"></textarea>
@@ -222,7 +222,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
           <div class="panel"><h3>Recent orders</h3><form onsubmit="lookupAdminOrder(event)"><label for="orderCodeSearch">Find by order code</label><input id="orderCodeSearch" required placeholder="Paste the full order code"><button type="submit">Find order</button></form><div id="orderCodeResult" role="status"></div><div id="adminOrders"></div></div>
           <div class="panel"><h3>Live order tracking</h3><p class="muted">Live rider tracking is unavailable.</p></div>
         </div>
-        <div class="panel"><h3>Seller applications</h3><div id="adminApplications"></div></div>
+        <div class="panel"><h3>Seller applications</h3><button onclick="createSellerInvite()">Create private invitation</button><p id="sellerInviteResult" role="status"></p><div id="adminApplications"></div></div>
         <div class="panel"><h3>Products awaiting review</h3><div id="adminProducts"></div></div>
         <div class="panel" id="cjPanel"><h3>CJ Product Search</h3><button onclick="cjSearch(true)">Test CJ Connection</button><p><input id="cjKeyword" placeholder="Search phones, shoes, clothes" maxlength="100"><button onclick="cjSearch(false)">Search CJ</button></p><p id="cjStatus" role="status"></p><div id="cjResults" class="cj-results"></div><small>Supplier catalogue preview only. Shipping and selling prices must be reviewed before publishing.</small></div>
       </div>
@@ -501,7 +501,7 @@ async function oauth(provider) {
   try {
     const { error } = await db.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: location.origin + location.pathname }
+      options: { redirectTo: location.origin + location.pathname + (isSellerPortal() ? "?portal=seller" : "") }
     });
     if (error) throw error;
   } catch (error) {
@@ -517,7 +517,7 @@ async function forgotPassword() {
   }
   try {
     const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: location.origin + location.pathname
+      redirectTo: location.origin + location.pathname + (isSellerPortal() ? "?portal=seller" : "")
     });
     if (error) throw error;
     showMessage("authNotice", "If the email is registered, password-reset instructions will be sent.", "success");
@@ -565,7 +565,7 @@ async function afterLogin() {
   el("signOutNav").classList.remove("hidden");
   el("adminNav").classList.toggle("hidden", !adminAccess);
   refreshAccount();
-  showPage(adminAccess ? "admin" : sellerAccess ? "account" : "home");
+  showPage(adminAccess ? "admin" : sellerAccess || isSellerPortal() ? "account" : "home");
   await loadProducts();
 }
 
@@ -788,11 +788,15 @@ async function placeOrder() {
   }
 }
 
+async function createSellerInvite(){if(!adminAccess)return;const out=el("sellerInviteResult");const {data,error}=await db.from("seller_invites").insert({}).select("code").single();if(error){out.textContent=error.message;return;}out.textContent="Seller link: "+location.origin+"/?portal=seller — one-time code (expires in 7 days): "+data.code;}
+function isSellerPortal(){return new URLSearchParams(location.search).get("portal")==="seller";}
 async function submitSellerApplication() {
   if (!currentUser) {
     showPage("auth");
     return;
   }
+  const invite=el("sellerInviteCode").value.trim();
+  if(!isSellerPortal()||!el("sellerAdult").checked||! /^[0-9a-f-]{36}$/i.test(invite)){showMessage("sellerNotice","A valid invitation and age confirmation are required.","error");return;}
   const businessName = el("businessName").value.trim();
   const businessPhone = el("businessPhone").value.trim();
   const description = el("businessDescription").value.trim();
@@ -804,6 +808,7 @@ async function submitSellerApplication() {
     const { error } = await db.from("seller_applications").insert({
       user_id: currentUser.id,
       business_name: businessName,
+      invite_code: invite,
       phone: businessPhone,
       description: description,
       status: "pending"
@@ -820,14 +825,14 @@ function refreshAccount() {
     el("accountDetails").textContent = "Sign in to view your account.";
     el("sellerTools").replaceChildren();
     el("sellerTools").classList.add("hidden");
-    el("sellerApplicationPanel").classList.remove("hidden");
+    el("sellerApplicationPanel").classList.add("hidden");
     return;
   }
   el("accountDetails").innerHTML =
     "<p><b>Email:</b> " + escapeHtml(currentUser.email) + "</p>" +
     "<p><span class='tag'>" + (adminAccess ? "Admin" : sellerAccess ? "Approved seller" : "Customer") + "</span></p>";
 
-  el("sellerApplicationPanel").classList.toggle("hidden", sellerAccess);
+  el("sellerApplicationPanel").classList.toggle("hidden", sellerAccess || adminAccess || !isSellerPortal());
   el("sellerTools").classList.toggle("hidden", !sellerAccess);
   if (sellerAccess && el("account").classList.contains("active")) renderSellerTools();
 
@@ -1376,7 +1381,7 @@ async function initialize() {
     currentUser = data.session.user;
     await afterLogin();
   } else {
-    showPage(location.hash === "#admin" ? "admin" : "home");
+    showPage(location.hash === "#admin" ? "admin" : isSellerPortal() ? "auth" : "home");
     await loadProducts();
     refreshAccount();
   }
