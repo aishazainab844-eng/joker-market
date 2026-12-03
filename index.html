@@ -155,7 +155,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
   <section id="auth">
     <div class="panel">
       <h2 id="authHeading">Sign in</h2><div id="authNotice"></div>
-      <label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <div id="buyerCountryField"><label for="buyerRegistrationCountry">Country of residence (new accounts)</label><select id="buyerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select></div><label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
       <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
       <div id="signupOnly" class="hidden">
         <label for="name">Full name</label><input id="name" placeholder="Your full name">
@@ -193,7 +193,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
     <div class="panel buyer-account-head"><h2>My account</h2><div id="accountDetails">Sign in to view your account.</div><div class="buyer-account-actions"><button onclick="loadMyOrders();el('buyerOrders').scrollIntoView()">My orders</button><button onclick="showPage('support')">Help &amp; refunds</button><button onclick="showPage('cart')">My cart</button></div></div>
     <div class="panel hidden" id="sellerApplicationPanel">
       <h3>Invited seller registration</h3><label>Invitation code<input id="sellerInviteCode" autocomplete="off" placeholder="Private invitation code"></label><label><input id="sellerAdult" type="checkbox" style="width:auto"> I confirm I am at least 18 years old.</label><p class="muted">Submit your business details for review.</p>
-      <label for="businessName">Business name</label><input id="businessName" placeholder="Business name">
+      <label for="sellerRegistrationCountry">Business country</label><select id="sellerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select><p class="small">Seller applications currently open for Nigeria only. International verification is pending.</p><label for="businessName">Business name</label><input id="businessName" placeholder="Business name">
       <label for="businessPhone">Business phone</label><input id="businessPhone" type="tel" placeholder="Business contact phone">
       <label for="businessDescription">Business description</label><textarea id="businessDescription" placeholder="Tell us about your business"></textarea>
       <button type="button" onclick="submitSellerApplication()">Submit seller application</button><div id="sellerNotice"></div>
@@ -453,6 +453,7 @@ function switchAuth() {
 async function authenticate() {
   const email = el("email").value.trim();
   const password = el("password").value;
+  if (authMode === "signup" && !el("buyerRegistrationCountry").value) { showMessage("authNotice","Select your country of residence.","error"); return; }
   if (authMode === "signup" && !el("termsAccepted").checked) {
     showMessage("authNotice", "Please read and accept the Terms & Conditions and Privacy Policy before creating your account.", "error");
     return;
@@ -470,6 +471,7 @@ async function authenticate() {
         email, password,
         options: { data: {
           full_name: el("name").value.trim(),
+          residence_country: el("buyerRegistrationCountry").value,
           terms_accepted: true,
           terms_accepted_at: new Date().toISOString(),
           terms_version: "1.0"
@@ -799,6 +801,7 @@ async function submitSellerApplication() {
   }
   const invite=el("sellerInviteCode").value.trim();
   if(!isSellerPortal()||!el("sellerAdult").checked||! /^[0-9a-f-]{36}$/i.test(invite)){showMessage("sellerNotice","A valid invitation and age confirmation are required.","error");return;}
+  if(el("sellerRegistrationCountry").value!=="NG"){showMessage("sellerNotice","Seller applications are currently available only in Nigeria.","error");return;}
   const businessName = el("businessName").value.trim();
   const businessPhone = el("businessPhone").value.trim();
   const description = el("businessDescription").value.trim();
@@ -832,6 +835,7 @@ function refreshAccount() {
   }
   el("accountDetails").innerHTML =
     "<p><b>Email:</b> " + escapeHtml(currentUser.email) + "</p>" +
+    "<p><b>Declared residence:</b> " + escapeHtml(currentUser.user_metadata?.residence_country || "Not provided") + "</p>" +
     "<p><span class='tag'>" + (adminAccess ? "Admin" : sellerAccess ? "Approved seller" : "Customer") + "</span></p>";
 
   el("sellerApplicationPanel").classList.toggle("hidden", sellerAccess || adminAccess || !isSellerPortal());
