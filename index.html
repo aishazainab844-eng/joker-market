@@ -178,6 +178,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
   <section id="cart" data-checkout="preview">
     <div class="panel">
       <h2>Your cart</h2><div id="cartList"></div><h3 id="cartTotal">Total: ₦0</h3>
+      <div class="panel" id="internationalCheckout"><h3>Delivery country &amp; payment</h3><label for="checkoutMarketCountry">Country</label><select id="checkoutMarketCountry" onchange="showCheckoutMarket()"><option value="NG">Nigeria (NGN)</option></select><p id="checkoutMarketInfo" role="status">Loading country availability…</p><p class="small">Catalogue prices are currently in Nigerian naira. International conversion and payments are not active.</p><button type="button" onclick="loadCheckoutMarkets()">Refresh countries</button></div>
       <div id="deliveryFields" class="hidden">
         <label for="deliveryAddress">Delivery address</label><textarea id="deliveryAddress" placeholder="House number, street, town, state"></textarea>
         <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
@@ -1192,6 +1193,11 @@ async function loadDashboardSummary(){
  el("dashScheduler").textContent=cloud.error?"Unavailable":r?"Report received":"Awaiting report";
  el("dashCloud").textContent=r?"Last report: "+new Date(cloud.data.created_at).toLocaleString()+" · Overdue orders: "+r.overdue_orders+" · Support tickets: "+r.support_ticket_count:"No report available.";
 }
+
+let checkoutMarkets=[];
+async function loadCheckoutMarkets(){const sel=document.getElementById("checkoutMarketCountry"),info=document.getElementById("checkoutMarketInfo");if(!sel||!info)return;try{const {data,error}=await db.from("marketplace_markets").select("country_code,country_name,currency_code,launch_market,buying_enabled,payments_ready,shipping_ready").order("launch_market",{ascending:false}).order("country_name");if(error)throw error;const previous=sel.value;checkoutMarkets=data||[];sel.replaceChildren();for(const m of checkoutMarkets){const opt=document.createElement("option");opt.value=m.country_code;opt.textContent=m.country_name+" ("+m.currency_code+")";sel.appendChild(opt);}if(checkoutMarkets.some(m=>m.country_code===previous))sel.value=previous;showCheckoutMarket();}catch{info.textContent="Country availability could not be loaded. Payments remain paused.";}}
+function showCheckoutMarket(){const sel=document.getElementById("checkoutMarketCountry"),info=document.getElementById("checkoutMarketInfo");const m=checkoutMarkets.find(x=>x.country_code===sel.value);if(!m){info.textContent="Country availability unknown. Payments remain paused.";return;}const methods={NG:"Paystack / card / bank transfer",US:"Visa / Mastercard",GB:"Card / Apple Pay",GH:"Mobile Money / card",KE:"M-Pesa / card",CN:"Alipay / WeChat Pay",ZA:"Card",AE:"Card"};info.textContent=(m.launch_market?"First launch market — checkout in testing.":"Coming soon to "+m.country_name+".")+" Currency: "+m.currency_code+". Planned methods (not available yet): "+(methods[m.country_code]||"To be confirmed")+". No real payment can be made." ;}
+window.addEventListener("load",()=>loadCheckoutMarkets());
 async function loadGlobalMarkets() {
   if (!adminAccess || !currentUser) return;
   const out=el("globalMarketList"); if(!out)return;
