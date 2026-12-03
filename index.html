@@ -1395,7 +1395,17 @@ const unsafe=/\b(available|in stock|shop now|shop today|buy now|order now|get yo
 if(unsafe){el("dropDraft").value="Product preview: "+name+"\n\nTikTok caption: Discover a potential new addition to Joker Market. Follow us for confirmed launch details. #JokerMarket\n\nVideo script: Show the product image, introduce the product name, then invite viewers to follow Joker Market for updates.";status.textContent="AI made a potentially unverified claim. Replaced with a conservative preview draft."; }else{el("dropDraft").value=data.reply;status.textContent="Draft ready. Verify all claims before publishing.";}
 }catch(e){status.textContent=e.message||"AI connection failed.";}finally{button.disabled=false;}
 };
-document.addEventListener("DOMContentLoaded", initialize);
+async function verifyDemoReceipt(){
+ const q=new URLSearchParams(location.search);if(q.get("demo_receipt")!=="1")return;
+ const reference=q.get("reference")||q.get("trxref");if(!reference||!reference.startsWith("JM-TEST-"))return;
+ const panel=document.createElement("div");panel.className="panel";panel.style.margin="16px";document.body.prepend(panel);
+ const heading=document.createElement("h2");heading.textContent="Test payment receipt";panel.append(heading);
+ const msg=document.createElement("p");panel.append(msg);
+ const retry=document.createElement("button");retry.textContent="Verify payment again";panel.append(retry);
+ const check=async()=>{retry.disabled=true;msg.textContent="Verifying with Paystack…";try{const {data,error}=await db.functions.invoke("joker-test-checkout",{body:{reference}});if(error)throw error;if(data.status==="paid"){msg.textContent="TEST PAYMENT CONFIRMED — "+naira(data.amount)+" | Order code: "+data.reference+" | No real money collected."; }else{msg.textContent="Payment not confirmed yet.";}}catch{msg.textContent="Verification unavailable. Sign in as admin and retry.";}finally{retry.disabled=false;}};
+ retry.onclick=check;await check();
+}
+document.addEventListener("DOMContentLoaded", async()=>{await initialize();await verifyDemoReceipt();});
 </script>
 </body>
 </html>
