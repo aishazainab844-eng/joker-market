@@ -163,7 +163,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
         <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
         <button type="button" disabled>Checkout coming soon</button>
       </div>
-      <div id="cartNotice"></div>
+      <div id="cartNotice"></div><div class="panel"><h3>Admin payment sandbox</h3><p>Demo only — no real orders or money. Admin sign-in required.</p><button type="button" onclick="demoPay('mens')">Test men's sneakers — ₦25,000</button><button type="button" onclick="demoPay('womens')">Test women's sneakers — ₦22,000</button><p id="demoPayNotice"></p></div>
       <p class="small">This is a preview. Payments and real orders are paused.</p>
     </div>
   </section>
@@ -728,6 +728,10 @@ function removeCart(index) {
   renderCart();
 }
 
+async function demoPay(product) {
+ const notice=el("demoPayNotice"); notice.textContent="Starting test payment...";
+ try { const {data,error}=await db.functions.invoke("joker-test-checkout",{body:{product}}); if(error){let detail;try{detail=await error.context.json()}catch{}throw Error(detail?.error||error.message);} const url=new URL(data.payment_url);if(url.protocol!=="https:"||url.hostname!=="checkout.paystack.com")throw Error("Invalid checkout URL");location.assign(url.href); }catch(e){notice.textContent=e.message;}
+}
 async function placeOrder() {
   if (el("cart").dataset.checkout === "preview") {
     showMessage("cartNotice", "Payments are paused during the preview.");
