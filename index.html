@@ -232,7 +232,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
     <div class="owner-earnings"><div><strong>My platform earnings</strong><b id="ownerEarnings">Loading…</b><small>Recorded platform fees</small></div><div><button type="button" disabled>Withdraw</button><small>Owner payouts aren’t connected</small></div></div>
     <div class="admin-columns">
       <div class="admin-workspace">
-        <div id="adminMetrics" class="grid" aria-live="polite"></div>
+        <div id="adminMetrics" class="grid" aria-live="polite"></div><h3>Financial records</h3><div id="adminFinanceMetrics" class="grid" aria-live="polite"></div><p class="small">Recorded totals, not bank balances. Pending credits are cumulative. Live payouts disabled.</p>
         <div class="admin-report-grid" id="adminReports">
           <div class="panel"><h3>Sales overview</h3><p class="muted">Verified payment data is unavailable.</p></div>
           <div class="panel"><h3>Orders by status</h3><div id="adminOrderStatus"></div></div>
@@ -598,7 +598,7 @@ async function signOut() {
   currentUser = null;
   adminAccess = false;
   sellerAccess = false;
-  for (const id of ["adminMetrics","adminApplications","adminProducts","adminOrders","orderCodeResult","myOrders"]) if(el(id)) el(id).textContent="";
+  for (const id of ["adminMetrics","adminFinanceMetrics","adminApplications","adminProducts","adminOrders","orderCodeResult","myOrders"]) if(el(id)) el(id).textContent="";
   el("signInNav").classList.remove("hidden");
   el("signOutNav").classList.add("hidden");
   el("adminNav").classList.add("hidden");
@@ -1253,6 +1253,20 @@ async function loadGlobalMarkets() {
   if(error){out.textContent="Country settings unavailable. Please retry.";return;}
   out.innerHTML=(data||[]).map(m=>`<div style="border:1px solid #ddd;border-radius:10px;padding:12px;margin:10px 0"><strong>${escapeHtml(m.country_name)} · ${escapeHtml(m.currency_code)}</strong><p>${m.launch_market?"First launch market":"Expansion market"} · Buying: ${m.buying_enabled?"Enabled":"Disabled"} · Selling: ${m.selling_enabled?"Enabled":"Disabled"}</p><small>Payments: ${m.payments_ready?"Ready":"Pending"} · Identity: ${m.identity_ready?"Ready":"Pending"} · Shipping: ${m.shipping_ready?"Ready":"Pending"} · Compliance: ${m.compliance_ready?"Ready":"Pending"}</small></div>`).join("")||"No markets configured.";
 }
+async function loadAdminFinance(){
+ const target=el("adminFinanceMetrics"),uid=currentUser?.id;
+ if(!target||!adminAccess||!uid)return;
+ target.textContent="Loading financial records…";
+ const {data,error}=await db.rpc("jm_admin_finance_summary");
+ if(!adminAccess||currentUser?.id!==uid||target!==el("adminFinanceMetrics"))return;
+ const row=data?.[0];
+ target.replaceChildren();
+ for(const [label,key] of [["Verified payments","verified_receipts"],["Recorded commission","recorded_commission"],["Total pending credits recorded","pending_credits"],["Released credits","released_credits"],["Withdrawal debits","withdrawal_debits"],["Refund debits","refund_debits"]]){
+ const card=document.createElement("div");card.className="panel";
+ const caption=document.createElement("span");caption.className="muted";caption.textContent=label;
+ const value=document.createElement("h2");value.textContent=error||row?.[key]==null?"Unavailable":naira(row[key]);card.append(caption,value);target.append(card);
+ }
+}
 async function loadAdmin() {
   if (!adminAccess) {
     showMessage("adminNotice", "You do not have confirmed admin permission.", "error");
@@ -1305,6 +1319,7 @@ async function loadAdmin() {
     const metrics = await Promise.all([db.from("products").select("id",{count:"exact",head:true}).eq("status","approved"),db.from("marketplace_orders").select("id",{count:"exact",head:true}),db.from("support_tickets").select("id",{count:"exact",head:true}),db.from("withdrawal_requests").select("id",{count:"exact",head:true})]);
     if (!adminAccess || !currentUser) return;
     el("adminMetrics").innerHTML = ["Approved products","Total orders","Support tickets","Withdrawal requests"].map((label,i)=>'<div class="panel"><span class="muted">'+label+'</span><h2>'+ (metrics[i].error || metrics[i].count === null ? "Unavailable" : Number(metrics[i].count))+'</h2></div>').join("");
+    await loadAdminFinance();
     showMessage("adminNotice", "Admin information loaded.", "success");
   } catch (error) {
     showMessage("adminNotice", "Admin data could not load: " + error.message, "error");
