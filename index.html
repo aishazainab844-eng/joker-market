@@ -160,9 +160,9 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
       <input id="search" type="search" aria-label="Search products" placeholder="Search Joker Market" oninput="renderProducts()">
       <select id="category" aria-label="Category" onchange="renderProducts()"><option value="">All categories</option></select>
     </div>
-    <div class="shop-play"><div><strong>Joker Play</strong><small>Spin for game points</small></div><div class="actions"><button type="button" onclick="openSpin()">Welcome spin</button><button type="button" class="friday-link hidden" id="fridaySpinLink" onclick="openFridaySpin()">Friday prize spin</button></div></div>
+    <div class="shop-play"><div><strong>Joker Rewards</strong><small>Promotions in preparation</small></div><div class="actions"><button type="button" onclick="openSpin()">Welcome spin</button><button type="button" class="friday-link hidden" id="fridaySpinLink" onclick="openFridaySpin()">Friday prize spin</button></div></div>
     <div class="notice launch-notice"><strong>Joker Market preview</strong><p>Browse the shop while we prepare checkout. Target preview launch: January 10, 2027.</p></div>
-    <div id="buyerCategories" class="buyer-categories" aria-label="Shop categories"></div><div class="buyer-trust"><span>Home delivery planned</span><span>Secure checkout in testing</span><span>Customer support</span></div><div class="buyer-list-heading"><h2 id="productArea">Discover products</h2><select id="buyerSort" aria-label="Sort products" onchange="renderProducts()"><option value="">Latest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
+    <div class="panel" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button type="button" class="secondary" onclick="openSpin()">Welcome coupons</button><button type="button" class="secondary" onclick="openFridaySpin()">Friday rewards</button><button type="button" class="secondary" onclick="document.getElementById('jmGiftPreview').showModal()">Free gifts</button><button type="button" class="secondary" onclick="document.getElementById('productArea').scrollIntoView({behavior:'smooth'})">Browse products</button></div><div id="buyerCategories" class="buyer-categories" aria-label="Shop categories"></div><div class="buyer-trust"><span>Home delivery planned</span><span>Secure checkout in testing</span><span>Customer support</span></div><div class="buyer-list-heading"><h2 id="productArea">Discover products</h2><select id="buyerSort" aria-label="Sort products" onchange="renderProducts()"><option value="">Latest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
     <div id="products" class="grid"></div>
     <div id="productNotice" class="notice">Loading products...</div>
     <form class="panel website-rating" onsubmit="saveWebsiteRating(event)"><label for="websiteScore">Rate Joker Market</label><select id="websiteScore" required><option value="">Choose a rating</option><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select><label for="websiteFeedback">What do you think of Joker Market? (optional)</label><textarea id="websiteFeedback" maxlength="400" placeholder="Tell us what worked or what could improve"></textarea><button type="submit">Save feedback</button><p id="websiteRatingResult" role="status"></p></form>
@@ -263,7 +263,7 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
   <dialog id="playDialog" class="play-modal" aria-labelledby="playTitle">
     <div class="play-panel"><button type="button" class="dialog-close" aria-label="Close game" onclick="this.closest('dialog').close()">×</button>
       <h2 id="playTitle">Spin &amp; get a discount</h2>
-      <p>Preview spin. Checkout discounts aren’t active yet.</p>
+      <p>Preview only. Welcome rewards will be discount coupons valid for five days, not free shipping. Checkout discounts are not active yet.</p>
       <div class="play-pointer" aria-hidden="true">▼</div>
       <div class="play-wheel" id="playWheel" aria-hidden="true">
         <span>10</span><span>25</span><span>50</span><span>100</span>
@@ -279,11 +279,11 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
     <h2 id="fridayTitle">Friday Prize Spin</h2>
     <div class="play-pointer" aria-hidden="true">▼</div>
     <div class="play-wheel friday-wheel" aria-hidden="true"><span>★</span><span>◆</span><span>★</span><span>◆</span></div>
-    <p>The Friday prize has yet to be announced.</p>
+    <p>Planned rewards: laptops, AirPods, TVs, PS3, iPads, discounts and free shipping. Physical prizes require 10 verified referrals. Vouchers last five days. Not active yet.</p>
     <button type="button" disabled>Prize spin unavailable</button>
   </div>
 </dialog>
-<dialog id="productDialog" class="product-modal" aria-label="Product details">
+<dialog id="jmGiftPreview" class="play-modal"><div class="play-panel"><button type="button" class="dialog-close" aria-label="Close" onclick="this.closest('dialog').close()">×</button><h2>Joker Free Gifts</h2><p>Coming soon. Choose a gift, complete skill challenges and earn progress through games or eligible referrals. No entry fee. Full rules and available stock will be published before launch.</p><button type="button" onclick="this.closest('dialog').close()">Continue shopping</button></div></dialog><dialog id="productDialog" class="product-modal" aria-label="Product details">
   <button type="button" class="dialog-close" aria-label="Close product details" onclick="this.closest('dialog').close()">×</button>
   <div id="productDetails"></div>
 </dialog>
