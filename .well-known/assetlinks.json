@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jokermarket.app",
+      "sha256_cert_fingerprints": [
+        "FE:C4:96:E9:34:88:E9:4D:28:5F:8F:D4:00:58:7A:56:CB:C1:74:F2:3E:05:38:04:C2:DF:45:94:34:84:0E:BF"
+      ]
+    }
+  }
+]
