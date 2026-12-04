@@ -627,6 +627,22 @@ async function loadProducts() {
   }
 }
 
+function mixSellerProducts(rows) {
+  const groups=new Map();
+  for(const product of rows){
+    const key=product.seller_id||"marketplace";
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(product);
+  }
+  const result=[];
+  let active=[...groups.values()].map(items=>({items,index:0}));
+  while(active.length){
+    for(const group of active)result.push(group.items[group.index++]);
+    active=active.filter(group=>group.index<group.items.length);
+  }
+  return result;
+}
+
 function renderProducts() {
   const search = (el("search")?.value || "").toLowerCase();
   const category = el("category")?.value || "";
@@ -637,7 +653,7 @@ function renderProducts() {
 
   const sort=el("buyerSort")?.value;if(sort)rows.sort((a,b)=>sort==="low"?Number(a.price)-Number(b.price):Number(b.price)-Number(a.price));
   el("buyerCategories")?.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.category===category)));
-  el("products").innerHTML = rows.map(shopCard).join("");
+  el("products").innerHTML = (sort?rows:mixSellerProducts(rows)).map(shopCard).join("");
   const notice = el("productNotice");
   notice.textContent = rows.length ? "" : productRows.length ? "No products match your search." : "No products available yet.";
   notice.classList.toggle("hidden", rows.length > 0);
