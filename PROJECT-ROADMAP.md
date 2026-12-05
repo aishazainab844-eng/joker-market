@@ -15,3 +15,7 @@
 
 ## Release gates
 Real billing and payouts remain disabled pending verification, compliance and testing. January 10 target is conditional. No background work or deployment is implied by this tracker. Update status only after actual implementation and verification.
+
+## Seller analytics additions
+- Basic seller-specific product views, favourites, store visits, followers and promotion impressions/clicks; advanced AI reports optional paid service.
+- Count unique accounts separately from sessions and anonymous browsers. Report recent activity as an estimate, not exact online presence. Aggregate seller data only for their own store. Backend instrumentation and authorization pending.
