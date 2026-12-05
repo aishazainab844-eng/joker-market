@@ -1545,9 +1545,15 @@ async function verifyDemoReceipt(){
  const reference=q.get("reference")||q.get("trxref");if(!reference||!reference.startsWith("JM-TEST-"))return;
  const panel=document.createElement("div");panel.className="panel";panel.style.margin="16px";document.body.prepend(panel);
  const heading=document.createElement("h2");heading.textContent="Test payment receipt";panel.append(heading);
- const msg=document.createElement("p");panel.append(msg);
+ const msg=document.createElement("p");msg.setAttribute("role","status");panel.append(msg);
+ const ref=document.createElement("p");ref.textContent="Test reference: "+reference;ref.style.overflowWrap="anywhere";panel.append(ref);
+ const timeline=document.createElement("ol");panel.append(timeline);
+ const stages=["Test payment requested","Provider confirmation","Funds status","Order status"];
+ function renderRescue(state){timeline.replaceChildren();const details=state==="paid"?["Reference created","Test payment verified","Simulated funds confirmed; no real money","Test receipt confirmed"]:["Reference created",state==="checking"?"Checking provider…":"Not confirmed","Unknown — no refund or reversal verified","On hold — do not pay again"];for(let i=0;i<stages.length;i++){const li=document.createElement("li");li.style.padding="8px 0";li.textContent=stages[i]+": "+details[i];timeline.append(li);}}
+ renderRescue("checking");
  const retry=document.createElement("button");retry.textContent="Verify payment again";panel.append(retry);
- const check=async()=>{retry.disabled=true;msg.textContent="Verifying with Paystack…";try{const {data,error}=await db.functions.invoke("joker-test-checkout",{body:{reference}});if(error)throw error;if(data.status==="paid"){msg.textContent="TEST PAYMENT CONFIRMED — "+naira(data.amount)+" | Order code: "+data.reference+" | No real money collected."; if(adminAccess)loadTestFinance(); }else{msg.textContent="Payment not confirmed yet.";}}catch{msg.textContent="Verification unavailable. Sign in as admin and retry.";}finally{retry.disabled=false;}};
+ const copy=document.createElement("button");copy.type="button";copy.className="secondary";copy.textContent="Copy test reference";copy.onclick=async()=>{try{await navigator.clipboard.writeText(reference);copy.textContent="Copied";}catch{copy.textContent="Copy reference shown above";}};panel.append(copy);
+ const check=async()=>{retry.disabled=true;renderRescue("checking");msg.textContent="Verifying with Paystack…";try{const {data,error}=await db.functions.invoke("joker-test-checkout",{body:{reference}});if(error)throw error;if(data.status==="paid"){renderRescue("paid");msg.textContent="TEST PAYMENT CONFIRMED — "+naira(data.amount)+" | Order code: "+data.reference+" | No real money collected."; if(adminAccess)loadTestFinance(); }else{renderRescue("unknown");msg.textContent="Payment not confirmed yet. Do not repeat payment.";}}catch{renderRescue("unknown");msg.textContent="Verification unavailable. Sign in as admin and retry.";}finally{retry.disabled=false;}};
  retry.onclick=check;await check();
 }
 document.addEventListener("DOMContentLoaded", async()=>{await initialize();await verifyDemoReceipt();});
