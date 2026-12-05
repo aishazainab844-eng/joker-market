@@ -19,3 +19,9 @@ Real billing and payouts remain disabled pending verification, compliance and te
 ## Seller analytics additions
 - Basic seller-specific product views, favourites, store visits, followers and promotion impressions/clicks; advanced AI reports optional paid service.
 - Count unique accounts separately from sessions and anonymous browsers. Report recent activity as an estimate, not exact online presence. Aggregate seller data only for their own store. Backend instrumentation and authorization pending.
+
+## Joker AI product expansion
+- One model-backed assistant with separately authorized CEO, seller and buyer tools; English/Pidgin, text first, optional voice and animated blue avatar later.
+- External company SaaS: proposed NGN 15000 starter, 50000 business, 150000 professional, enterprise from 500000 monthly; validate costs and demand before charging.
+- Tenant-isolated workspaces, authorization, usage quotas, cost monitoring, consent-based memory, audit logs, provider commercial terms and human approval for sensitive actions. Never share marketplace data with other tenants.
+- External SaaS and autonomous tasks not implemented; prioritize reliable marketplace AI first.
