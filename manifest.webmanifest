@@ -5,8 +5,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#b60018",
+  "background_color": "#F0F4FA",
+  "theme_color": "#2454E6",
   "icons": [
     {
       "src": "joker-192.png",
