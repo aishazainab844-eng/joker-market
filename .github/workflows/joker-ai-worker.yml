@@ -1,0 +1,24 @@
+name: Joker AI worker preview
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: joker-ai-worker-preview
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check storefront
+        shell: bash
+        run: |
+          if curl --fail --silent --show-error --location --max-time 25 --retry 2 https://aishazainab844-eng.github.io/joker-market/ -o /tmp/jm-health.html && grep -qi 'joker market' /tmp/jm-health.html; then
+            echo 'Storefront responded successfully. Read-only check; no AI model or repair invoked.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Storefront check failed. Manual investigation required.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
