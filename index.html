@@ -1744,22 +1744,23 @@ async function verifyDemoReceipt(){
 async function jmMarketplacePaymentReturn(){
  const q=new URLSearchParams(location.search), ref=q.get("reference")||q.get("trxref");
  if(!ref||!/^JM-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(ref))return;
- const panel=document.createElement("div");panel.className="panel";panel.style.margin="16px";document.body.prepend(panel);
+ const panel=document.createElement("div");panel.className="panel";panel.style.cssText="position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(92vw,440px);z-index:9999;background:white;color:#172033;box-shadow:0 6px 24px #0003;padding:16px;border-radius:12px";document.body.append(panel);
  const title=document.createElement("h2"),msg=document.createElement("p");msg.setAttribute("role","status");panel.append(title,msg);
  const retry=document.createElement("button");retry.textContent="Check payment again";panel.append(retry);
  const shop=document.createElement("button");shop.textContent="Continue shopping";shop.onclick=()=>{panel.remove();showPage("home");};panel.append(shop);
  const orders=document.createElement("button");orders.textContent="My orders";orders.onclick=()=>{panel.remove();showPage("account");loadMyOrders();};panel.append(orders);
+ let finished=false;const finish=()=>{if(finished)return;finished=true;const u=new URL(location.href);u.searchParams.delete("reference");u.searchParams.delete("trxref");history.replaceState(null,"",u.href);showPage("home");retry.hidden=true;setTimeout(()=>panel.remove(),6000);};
  const check=async()=>{retry.disabled=true;title.textContent="Confirming payment";msg.textContent="Do not pay again while we check.";
  try{if(!currentUser){msg.textContent="Sign in with the account used to pay, then check again.";return;}
  const uid=currentUser.id;
  const {data:c,error:e}=await db.from("marketplace_checkouts").select("id,payment_status,total_amount").eq("payment_reference",ref).eq("buyer_id",uid).maybeSingle();if(e||!c)throw Error("Unavailable");
  if(currentUser?.id!==uid)return;
- if(c.payment_status==="paid"){title.textContent="Payment successful";msg.textContent="Your order is confirmed. Amount: "+naira(c.total_amount);return;}
+ if(c.payment_status==="paid"){title.textContent="Payment successful";msg.textContent="Your order is confirmed. Amount: "+naira(c.total_amount);finish();return;}
  await db.functions.invoke("jm-recover-test-payment",{body:{reference:ref}});
  if(currentUser?.id!==uid)return;
  const {data:t,error:te}=await db.from("jm_marketplace_test_verifications").select("amount_kobo").eq("checkout_id",c.id).maybeSingle();if(te)throw te;
  if(currentUser?.id!==uid)return;
- if(t){title.textContent="Test payment successful";msg.textContent="Verified by Paystack: "+naira(t.amount_kobo/100)+". No real money collected or delivery initiated.";}else{msg.textContent="Payment not confirmed yet. Do not pay again.";}
+ if(t){title.textContent="Test payment successful";msg.textContent="Verified by Paystack: "+naira(t.amount_kobo/100)+". No real money collected or delivery initiated.";finish();}else{msg.textContent="Payment not confirmed yet. Do not pay again.";}
  }catch{msg.textContent="Verification unavailable. Check again or contact support.";}finally{retry.disabled=false;}};
  retry.onclick=check;await check();for(let i=0;i<5&&panel.isConnected&&title.textContent==="Confirming payment"&&currentUser;i++){await new Promise(r=>setTimeout(r,4000));if(panel.isConnected)await check();}
 }
