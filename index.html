@@ -1260,8 +1260,11 @@ async function loadMyOrders() {
       .eq("buyer_id", currentUser.id)
       .order("created_at", { ascending: false });
     if (error) throw error;
+    const ids=[...new Set((data||[]).map(o=>o.checkout_id).filter(Boolean))];
+    const verified=ids.length?await db.from("jm_marketplace_test_verifications").select("checkout_id").in("checkout_id",ids):{data:[]};
+    const testIds=new Set((verified.data||[]).map(t=>t.checkout_id));
     el("myOrders").innerHTML = (data || []).length ? (data || []).map(order =>
-      `${renderOrderSummary(order)}`
+      testIds.has(order.checkout_id)&&order.payment_status!=="paid" ? renderOrderSummary(order).replace("Payment: "+escapeHtml(order.payment_status || "Pending"),"Payment: Test payment successful — no real funds or delivery") : renderOrderSummary(order)
     ).join("") : "<p>No orders found yet.</p>";
   } catch (error) {
     el("myOrders").textContent = "Could not load orders: " + error.message;
