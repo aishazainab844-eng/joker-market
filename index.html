@@ -946,7 +946,7 @@ async function placeOrder() {
         delivery_phone: phone
       }
     });
-    if (error) throw error;
+    if (error) { let detail; try { detail = await error.context.json(); } catch {} throw new Error(detail?.error || error.message); }
     if (!data?.success || !data?.payment_url) throw new Error("Payment link unavailable.");
     const paymentUrl = new URL(data.payment_url);
     if (paymentUrl.protocol !== "https:" || paymentUrl.hostname !== "checkout.paystack.com") throw new Error("Invalid payment link.");
