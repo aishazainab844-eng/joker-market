@@ -291,7 +291,7 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
       <div id="deliveryFields" class="hidden">
         <label for="deliveryAddress">Delivery address</label><textarea id="deliveryAddress" placeholder="House number, street, town, state"></textarea>
         <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
-        <button type="button" disabled>Checkout coming soon</button>
+        <button id="testCheckoutButton" type="button" disabled onclick="placeOrder()">Checkout coming soon</button>
       </div>
       <div id="cartNotice"></div><div class="panel hidden" id="buyerAdminSandbox"><h3>Admin payment sandbox</h3><p>Demo only — no real orders or money. Admin sign-in required.</p><button type="button" onclick="demoPay('mens')">Test men's sneakers — ₦25,000</button><button type="button" onclick="demoPay('womens')">Test women's sneakers — ₦22,000</button><p id="demoPayNotice"></p></div>
       <p class="small">This is a preview. Payments and real orders are paused.</p>
@@ -888,7 +888,9 @@ async function shareProduct(id) {
   }
 }
 
+function canTestCheckout() { return currentUser?.email?.toLowerCase() === "chukuwemmanuel524@gmail.com" && cart.length === 1 && cart[0].name === "Joker Market Test Product"; }
 function renderCart() {
+ const testButton=el("testCheckoutButton"); if(testButton){testButton.disabled=!canTestCheckout();testButton.textContent=canTestCheckout()?"Test Checkout (no real money)":"Checkout coming soon";}
   el("buyerAdminSandbox")?.classList.toggle("hidden",!adminAccess);
   if (!el("cartList")) return;
   if (!cart.length) {
@@ -921,7 +923,7 @@ async function demoPay(product) {
  try { const {data,error}=await db.functions.invoke("joker-test-checkout",{body:{product}}); if(error){let detail;try{detail=await error.context.json()}catch{}throw Error(detail?.error||error.message);} const url=new URL(data.payment_url);if(url.protocol!=="https:"||url.hostname!=="checkout.paystack.com")throw Error("Invalid checkout URL");location.assign(url.href); }catch(e){notice.textContent=e.message;}
 }
 async function placeOrder() {
-  if (el("cart").dataset.checkout === "preview") {
+  if (!canTestCheckout()) {
     showMessage("cartNotice", "Payments are paused during the preview.");
     return;
   }
