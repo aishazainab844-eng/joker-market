@@ -140,7 +140,27 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
 #admin .admin-main .hidden{display:none!important}
 @media(max-width:650px){#admin .admin-main{padding:10px;gap:12px}#admin .admin-heading,#admin .market-workbench,#admin .dash-metrics,#admin .dash-upper,#admin .dash-lower,#admin #globalAnalytics,#admin #adminTools{padding:10px}#admin .global-grid>.panel{min-height:0}#admin .global-kpis>.panel,#admin .dash-stat{padding:10px;min-height:90px}#admin .global-kpis strong{font-size:22px}}
 #admin .country-track{grid-column:1/-1;background:#34353b;height:8px;border-radius:8px;overflow:hidden}#admin .country-track i{display:block;height:100%;background:#e4b84e;border-radius:8px}#admin .global-kpis .panel strong{color:#f5d47e}#admin .global-grid{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:900px){#admin .global-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){#admin .global-grid{grid-template-columns:1fr}#admin .admin-main{padding:8px}#admin .global-kpis{gap:8px}#admin .global-kpis>.panel{padding:10px}}#admin .settlement-steps span,#admin .briefing-grid>*,#admin .owner-earnings,#admin #adminCatchup .panel,#admin #adminCatchup [class*="card"],#admin #adminCatchup [class*="feedback"]{background:#25262b!important;color:#f5f5f5!important;border:1px solid #80652e!important}#admin .owner-earnings b,#admin .briefing-grid b,#admin .briefing-grid strong{color:#f4d078!important}#admin .finance-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}#admin .finance-card{background:#18191d;border:1px solid #80652e;border-radius:12px;padding:14px;min-width:0}#admin .finance-card small{display:block;color:#d4d4d4;font-size:13px}#admin .finance-card strong{display:block;font-size:clamp(19px,3vw,28px);color:#f4d078;margin-top:8px;overflow-wrap:anywhere}#admin .finance-card:first-child strong{color:#69dc99}#admin .finance-badge{display:inline-block;color:#79e2a4;background:#183629;border-radius:20px;padding:8px 12px;font-weight:700}#admin #testFinanceRows p{padding:10px;background:#25262b;border-radius:8px;margin:6px 0;color:#eee}#admin .settlement-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#admin .settlement-steps span{padding:10px;border-radius:8px}#admin #adminPayments{font-size:15px}#admin #adminPayments button{margin:8px 0} @media(max-width:650px){#admin .finance-grid{gap:8px}#admin .finance-card{padding:10px}#admin .finance-card small{font-size:12px}#admin .settlement-steps span{font-size:12px}}#sellerWallet .seller-bank-preview{border:1px solid #b99750;border-radius:12px;padding:14px;margin:14px 0}#sellerWallet .seller-bank-preview select{width:100%;padding:12px;border-radius:8px}#sellerWallet .seller-bank-preview label{display:block;margin-bottom:8px}</style>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./joker-icon.svg"><style>#admin .admin-columns{grid-template-columns:minmax(0,1fr)!important}#aiCommand .jm-ai-chat{border-top:4px solid #2454e6}#aiCommand .jm-ai-chat label{display:block;margin-top:18px}#aiCommand #aiTestResult{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f7;padding:16px;border-radius:10px;margin-top:16px;min-height:80px}#aiCommand .grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}#aiCommand .actions button{flex:1 1 130px}#aiCommand .panel h3{margin-top:0}</style><style>#admin .jm-admin-hidden{display:none!important}#admin .dash-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}#admin .dash-stat{background:white;border:1px solid #e5e5e5;border-radius:12px;padding:15px}#admin .dash-stat strong{display:block;font-size:21px;margin-top:8px}#admin .dash-lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#admin .admin-heading{margin-bottom:16px}#admin .admin-columns{margin-top:0}</style></head>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./joker-icon.svg"><style>#admin .admin-columns{grid-template-columns:minmax(0,1fr)!important}#aiCommand .jm-ai-chat{border-top:4px solid #2454e6}#aiCommand .jm-ai-chat label{display:block;margin-top:18px}#aiCommand #aiTestResult{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f7;padding:16px;border-radius:10px;margin-top:16px;min-height:80px}#aiCommand .grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}#aiCommand .actions button{flex:1 1 130px}#aiCommand .panel h3{margin-top:0}</style><style>#admin .jm-admin-hidden{display:none!important}#admin .dash-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px}#admin .dash-stat{background:white;border:1px solid #e5e5e5;border-radius:12px;padding:15px}#admin .dash-stat strong{display:block;font-size:21px;margin-top:8px}#admin .dash-lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}#admin .admin-heading{margin-bottom:16px}#admin .admin-columns{margin-top:0}</style><style>
+body:has(#auth.active) {background:#fff}
+body:has(#auth.active) header,body:has(#auth.active) footer,body:has(#auth.active) #buyerBottom{display:none!important}
+body:has(#auth.active) main{max-width:560px;margin:0 auto;padding:0 20px}
+#auth .panel{border:0;box-shadow:none;margin:0;padding:20px 0 40px;background:white}
+#auth .jm-auth-top{position:relative;text-align:center;padding:4px 32px 0}
+#auth .jm-auth-close{position:absolute;left:0;top:0;background:transparent;color:#171717;font-size:30px;padding:0 8px}
+#auth .jm-auth-brand{font-size:30px;font-weight:900;color:#173578;letter-spacing:-1px}
+#auth .jm-auth-sub{color:#047857;font-size:14px;margin:12px 0 0}
+#auth #authHeading{text-align:center;font-size:21px;margin:48px 0 24px}
+#auth input:not([type=checkbox]),#auth select{min-height:52px;border-radius:5px;font-size:16px}
+#auth #authButton,#auth #jmEmailContinue{width:100%;border-radius:40px;min-height:52px;background:#2454e6;color:white;font-size:17px;margin:10px 0}
+#auth .jm-auth-link{text-align:center;font-size:14px;margin:12px 0}
+#auth .jm-auth-link a{color:#555}
+#auth .jm-auth-or{display:flex;align-items:center;gap:16px;color:#777;margin:28px 0 18px}
+#auth .jm-auth-or:before,#auth .jm-auth-or:after{content:"";height:1px;background:#ddd;flex:1}
+#auth .jm-social{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:52px;border:1px solid #999;border-radius:40px;background:white;color:#171717;font-size:16px;font-weight:500;margin:12px 0}
+#auth .jm-social-mark{font-size:24px;font-weight:800;color:#1877f2}
+#auth .jm-auth-legal{text-align:center;font-size:13px;line-height:1.6;color:#555;margin-top:24px}
+#auth .jm-auth-legal a{color:#2454e6}
+</style></head>
 <body><div style="background:#b60018;padding:10px;text-align:center"><a style="color:white;font-weight:bold" href="./find-it.html">Joker Find It — Request a product</a></div>
 <header>
   <nav>
@@ -208,8 +228,12 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
 
   <section id="auth">
     <div class="panel">
-      <h2 id="authHeading">Sign in</h2><div id="authNotice"></div>
-      <div id="buyerCountryField"><label for="buyerRegistrationCountry">Country of residence (new accounts)</label><select id="buyerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select></div><label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <div class="jm-auth-top"><button type="button" class="jm-auth-close" aria-label="Close sign in" onclick="showPage('home')">×</button><div class="jm-auth-brand">JOKER MARKET</div><p class="jm-auth-sub">🔒 Secure sign-in</p></div>
+      <h2 id="authHeading">Sign in or register</h2><div id="authNotice" aria-live="polite"></div>
+      <label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="Please enter your email address">
+      <button type="button" id="jmEmailContinue" onclick="jmContinueEmail()">Continue</button>
+      <div id="jmAuthDetails" class="hidden">
+      <div id="buyerCountryField"><label for="buyerRegistrationCountry">Country of residence (new accounts)</label><select id="buyerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select></div>
       <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
       <div id="signupOnly" class="hidden">
         <label for="name">Full name</label><input id="name" placeholder="Your full name">
@@ -220,11 +244,13 @@ dialog{border:0;border-radius:18px;width:min(92vw,560px);max-height:90dvh;paddin
         <p class="small">You must read and accept these before creating an account.</p>
       </div>
       <button type="button" id="authButton" onclick="authenticate()">Sign in</button>
-      <hr>
-      <button type="button" class="secondary" onclick="oauth('google')">Continue with Google</button>
-      <button type="button" class="secondary" onclick="oauth('facebook')">Continue with Facebook</button>
-      <p><a href="#" onclick="switchAuth();return false" id="switchAuth">Create an account</a></p>
-      <p><a href="#" onclick="forgotPassword();return false">Forgot password?</a></p>
+      <p class="jm-auth-link"><a href="#" onclick="switchAuth();return false" id="switchAuth">Create an account</a></p>
+      </div>
+      <p class="jm-auth-link"><a href="#" onclick="forgotPassword();return false">Trouble signing in?</a></p>
+      <div class="jm-auth-or">OR</div>
+      <button type="button" class="jm-social" onclick="oauth('google')"><span class="jm-social-mark" aria-hidden="true">G</span>Continue with Google</button>
+      <button type="button" class="jm-social" onclick="oauth('facebook')"><span class="jm-social-mark" aria-hidden="true">f</span>Continue with Facebook</button>
+      <p class="jm-auth-legal">By continuing, you acknowledge our <a href="#" onclick="showPage('terms');return false">Terms of Use</a> and <a href="#" onclick="showPage('privacy');return false">Privacy Policy</a>.</p>
     </div>
   </section>
 
@@ -506,11 +532,23 @@ function saveCart() {
   el("cartCount").textContent = cart.reduce((total, item) => total + Number(item.quantity || 0), 0);
 }
 
+function jmContinueEmail() {
+  const email=el("email");
+  if(!email.value.trim() || !email.checkValidity()){email.reportValidity();showMessage("authNotice","Enter a valid email address.","error");return;}
+  el("authNotice").textContent="";
+  el("jmEmailContinue").classList.add("hidden");
+  el("jmAuthDetails").classList.remove("hidden");
+  el("buyerCountryField").classList.toggle("hidden",authMode!=="signup");
+  el("authHeading").textContent=authMode==="signup"?"Create your account":"Sign in";
+  el("password").focus();
+}
 function switchAuth() {
   authMode = authMode === "login" ? "signup" : "login";
   el("authHeading").textContent = authMode === "login" ? "Sign in" : "Create your account";
   el("authButton").textContent = authMode === "login" ? "Sign in" : "Create account";
   el("signupOnly").classList.toggle("hidden", authMode !== "signup");
+  el("buyerCountryField").classList.toggle("hidden", authMode !== "signup");
+  el("password").autocomplete=authMode==="signup"?"new-password":"current-password";
   if (el("termsAccepted")) el("termsAccepted").checked = false;
   el("switchAuth").textContent = authMode === "login" ? "Create an account" : "Already registered? Sign in";
 }
