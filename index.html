@@ -287,16 +287,19 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
   <section id="cart" data-checkout="preview">
     <div class="panel">
       <h2>Your cart</h2><div id="cartList"></div><h3 id="cartTotal">Total: ₦0</h3>
-      <div class="panel" id="internationalCheckout"><h3>Delivery country &amp; payment</h3><label for="checkoutMarketCountry">Country</label><select id="checkoutMarketCountry" onchange="showCheckoutMarket()"><option value="NG">Nigeria (NGN)</option></select><p id="checkoutMarketInfo" role="status">Loading country availability…</p><p class="small">Catalogue prices are currently in Nigerian naira. International conversion and payments are not active.</p><button type="button" onclick="loadCheckoutMarkets()">Refresh countries</button></div>
-      <div id="deliveryFields" class="hidden">
+      <p class="small">Delivery fees are not yet configured.</p><button id="jmProceedCheckout" type="button" onclick="showPage('checkout')">Proceed to checkout</button>
+      <div class="panel hidden" id="buyerAdminSandbox"><h3>Admin payment sandbox</h3><p>Demo only — no real orders or money. Admin sign-in required.</p><button type="button" onclick="demoPay('mens')">Test men's sneakers — ₦25,000</button><button type="button" onclick="demoPay('womens')">Test women's sneakers — ₦22,000</button><p id="demoPayNotice"></p></div>
+
+      <p class="small">This is a preview. Payments and real orders are paused.</p>
+    </div>
+  </section>
+
+  <section id="checkout"><div class="panel"><button type="button" class="secondary" onclick="showPage('cart')">← Back to cart</button><h2>Checkout</h2><p>Delivery country: Nigeria</p><div class="hidden" id="internationalCheckout"><select id="checkoutMarketCountry"><option value="NG">Nigeria</option></select><p id="checkoutMarketInfo"></p></div><h3>Home delivery</h3>      <div id="deliveryFields" class="hidden">
         <label for="deliveryAddress">Delivery address</label><textarea id="deliveryAddress" placeholder="House number, street, town, state"></textarea>
         <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
         <button id="testCheckoutButton" type="button" disabled onclick="placeOrder()">Checkout coming soon</button>
       </div>
-      <div id="cartNotice"></div><div class="panel hidden" id="buyerAdminSandbox"><h3>Admin payment sandbox</h3><p>Demo only — no real orders or money. Admin sign-in required.</p><button type="button" onclick="demoPay('mens')">Test men's sneakers — ₦25,000</button><button type="button" onclick="demoPay('womens')">Test women's sneakers — ₦22,000</button><p id="demoPayNotice"></p></div>
-      <p class="small">This is a preview. Payments and real orders are paused.</p>
-    </div>
-  </section>
+<h3 id="jmCheckoutSubtotal"></h3><p>Delivery fee not configured. Real payments remain paused.</p><div id="cartNotice" role="status"></div></div></section>
 
   <section id="account">
     <div class="panel buyer-account-head"><h2>My account</h2><div id="accountDetails">Sign in to view your account.</div><button id="jmAccountSignIn" type="button" onclick="showPage('auth')">SIGN IN / REGISTER</button><div class="jm-account-shortcuts"><button type="button" onclick="jmAccountAction('orders',this)"><span aria-hidden="true">▤</span>Your orders</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▱</span>Coupons & offers</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▰</span>Credit balance</button></div><div class="jm-account-list"><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">☆</span><b>Your reviews</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▣</span><b>Followed stores</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">◷</span><b>Browsing history</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">♡</span><b>Wishlist</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('address',this)"><span aria-hidden="true">⌖</span><b>Delivery addresses</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('invite',this)"><span aria-hidden="true">♧</span><b>Invite and earn</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('support',this)"><span aria-hidden="true">☏</span><b>Customer support</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('ai',this)"><span aria-hidden="true">✦</span><b>Joker Market AI</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('settings',this)"><span aria-hidden="true">⚙</span><b>Settings</b><span aria-hidden="true">›</span></button></div><p id="jmAccountNotice" role="status"></p></div>
@@ -541,13 +544,13 @@ function showPage(id) {
     if (!currentUser) showMessage("authNotice", "Sign in with your admin account.");
     return;
   }
-  if (id === "cart" && !currentUser) { showPage("auth"); return; }
+  if ((id === "cart" || id === "checkout") && !currentUser) { showPage("auth"); return; }
   document.querySelectorAll("main section").forEach(section => section.classList.remove("active"));
   page.classList.add("active");
   el("buyerBottom").hidden=!["home","cart","account","auth","support"].includes(id)|| (id==="account"&&sellerAccess);
   if (id === "aiCommand") loadCloudOperations();
   if (id === "home") showShopSpins();
-  if (id === "cart") renderCart();
+  if (id === "cart" || id === "checkout") renderCart();
   if (id === "account") refreshAccount();
   if (id === "admin") {
     if (adminAccess) { selectAdminView("adminOverview"); loadAdmin(); loadAdminBriefing(); }
@@ -893,6 +896,8 @@ function renderCart() {
  const testButton=el("testCheckoutButton"); if(testButton){testButton.disabled=!canTestCheckout();testButton.textContent=canTestCheckout()?"Test Checkout (no real money)":"Checkout coming soon";}
   el("buyerAdminSandbox")?.classList.toggle("hidden",!adminAccess);
   if (!el("cartList")) return;
+  el("jmProceedCheckout").disabled=!cart.length;
+  el("jmCheckoutSubtotal").textContent="Product subtotal: "+naira(cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0));
   if (!cart.length) {
     el("cartList").innerHTML = "<p>Your cart is empty.</p>";
     el("deliveryFields").classList.add("hidden");
@@ -903,7 +908,7 @@ function renderCart() {
   el("cartList").innerHTML = cart.map((item, index) => `
     <div class="panel row">
       <div><b>${escapeHtml(item.name)}</b><p class="muted">${naira(item.price)} each</p></div>
-      <div>Quantity: ${Number(item.quantity)}</div>
+      <div><button type="button" class="secondary" aria-label="Decrease quantity" onclick="jmCartQty(${index},-1)">−</button> ${Number(item.quantity)} <button type="button" class="secondary" aria-label="Increase quantity" onclick="jmCartQty(${index},1)">+</button></div>
       <div><b>${naira(Number(item.price) * Number(item.quantity))}</b></div>
       <button type="button" class="danger" onclick="removeCart(${index})">Remove</button>
     </div>`).join("");
@@ -912,6 +917,7 @@ function renderCart() {
   saveCart();
 }
 
+function jmCartQty(index,delta){if(!cart[index])return;cart[index].quantity=Math.max(1,Math.min(99,Number(cart[index].quantity)+delta));renderCart();}
 function removeCart(index) {
   cart.splice(index, 1);
   saveCart();
