@@ -1752,6 +1752,8 @@ async function jmMarketplacePaymentReturn(){
  const {data:c,error:e}=await db.from("marketplace_checkouts").select("id,payment_status,total_amount").eq("payment_reference",ref).eq("buyer_id",uid).maybeSingle();if(e||!c)throw Error("Unavailable");
  if(currentUser?.id!==uid)return;
  if(c.payment_status==="paid"){title.textContent="Payment successful";msg.textContent="Your order is confirmed. Amount: "+naira(c.total_amount);return;}
+ await db.functions.invoke("jm-recover-test-payment",{body:{reference:ref}});
+ if(currentUser?.id!==uid)return;
  const {data:t,error:te}=await db.from("jm_marketplace_test_verifications").select("amount_kobo").eq("checkout_id",c.id).maybeSingle();if(te)throw te;
  if(currentUser?.id!==uid)return;
  if(t){title.textContent="Test payment successful";msg.textContent="Verified by Paystack: "+naira(t.amount_kobo/100)+". No real money collected or delivery initiated.";}else{msg.textContent="Payment not confirmed yet. Do not pay again.";}
