@@ -183,6 +183,12 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
 .jm-account-list button{display:flex;align-items:center;gap:14px;width:100%;background:white;color:#171717;border-bottom:1px solid #eee;border-radius:0;min-height:58px;text-align:left;font-size:16px}
 .jm-account-list b{flex:1;font-weight:500}.jm-account-list span{font-size:24px}.jm-account-list span:last-child{color:#777}
 #jmAccountNotice{color:#555;font-size:14px}
+</style><style>
+.jm-store-entry{width:100%;background:#fff;color:#173578;border:1px solid #ddd;margin:18px 0;min-height:54px;text-align:left}
+.jm-store-profile{background:white;border:1px solid #e5e7ef;border-radius:16px;padding:22px 14px;margin:16px 0;text-align:center}
+.jm-store-avatar{display:grid;place-items:center;width:76px;height:76px;margin:auto;background:#173578;color:white;border-radius:50%;font-size:34px}
+.jm-store-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:18px 0;font-size:12px}
+.jm-store-stats b{display:block;font-size:22px;margin-bottom:5px}
 </style></head>
 <body><div style="background:#b60018;padding:10px;text-align:center"><a style="color:white;font-weight:bold" href="./find-it.html">Joker Find It — Request a product</a></div>
 <header>
@@ -799,10 +805,24 @@ function openProduct(id) {
     <button type="button" onclick="addToCart('${escapeHtml(id)}')">Add to cart</button>
     <button type="button" class="secondary" onclick="shareProduct('${escapeHtml(id)}')">Share</button>
   </div></div>` + (similar.length ? `<h3>Similar items</h3><div class="shop-grid">${similar.map(shopCard).join("")}</div>` : "");
+  if(product.seller_id){
+    const store=document.createElement("button");store.type="button";store.className="jm-store-entry";store.textContent="▣  Visit seller store  ›";store.onclick=()=>jmOpenStore(product.seller_id,id);el("productDetails").append(store);
+  }
   if (!el("productDialog").open) el("productDialog").showModal();
   el("productDialog").scrollTop = 0;
 }
 
+function jmOpenStore(sellerId,productId){
+ const rows=productRows.filter(p=>p.seller_id===sellerId&&p.status==="approved");
+ const root=el("productDetails");root.replaceChildren();
+ const back=document.createElement("button");back.type="button";back.className="secondary";back.textContent="‹ Back to product";back.onclick=()=>openProduct(productId);root.append(back);
+ const panel=document.createElement("div");panel.className="jm-store-profile";
+ panel.innerHTML='<div class="jm-store-avatar" aria-hidden="true">▣</div><h2>Seller store</h2><p class="muted">Public store name and logo not available yet</p><div class="jm-store-stats"><div><b>—</b>Followers</div><div><b>—</b>Rating</div><div><b>—</b>Completed sales</div></div><p class="muted">Joining date unavailable</p><button type="button" disabled>Follow · coming soon</button>';
+ root.append(panel);
+ const heading=document.createElement("h3");heading.textContent="Approved products ("+rows.length+" loaded)";root.append(heading);
+ const grid=document.createElement("div");grid.className="shop-grid";grid.innerHTML=rows.map(shopCard).join("");root.append(grid);
+ el("productDialog").scrollTop=0;
+}
 let welcomeSpinShown = false;
 let fridaySpinShown = false;
 const nigeriaWeekday = new Intl.DateTimeFormat("en", {timeZone: "Africa/Lagos", weekday: "long"});
