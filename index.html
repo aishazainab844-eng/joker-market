@@ -807,7 +807,7 @@ function shopCard(product) {
   return `<article class="product shop-card">
     <button type="button" class="shop-photo" aria-label="View ${escapeHtml(product.name)}" onclick="openProduct('${id}')">${shopPhoto(product)}</button>
     <div class="product-info"><h3>${escapeHtml(product.name)}</h3><p class="price">${naira(product.price)}</p>
-    <button type="button" class="shop-add" onclick="addToCart('${id}')">Add to cart</button></div>
+    <button type="button" class="shop-add" ${Number(product.stock_quantity||0)<1?"disabled":""} onclick="addToCart('${id}')">${Number(product.stock_quantity||0)<1?"Out of stock":"Add to cart"}</button></div>
   </article>`;
 }
 
@@ -888,9 +888,10 @@ function addToCart(id) {
     return;
   }
   const existing = cart.find(item => String(item.id) === String(id));
+  if (existing && existing.quantity >= Number(product.stock_quantity)) { alert("Available stock limit reached."); return; }
   if (existing) existing.quantity += 1;
   else cart.push({ id: product.id, name: product.name, price: Number(product.price), quantity: 1 });
-  el("productDialog").close();
+  if(el("productDialog")?.open)el("productDialog").close();
   saveCart();
   renderCart();
   showPage("cart");
@@ -936,7 +937,7 @@ function renderCart() {
   saveCart();
 }
 
-function jmCartQty(index,delta){if(!cart[index])return;cart[index].quantity=Math.max(1,Math.min(99,Number(cart[index].quantity)+delta));renderCart();}
+function jmCartQty(index,delta){if(!cart[index])return;const item=cart[index],p=productRows.find(x=>String(x.id)===String(item.id));const next=Math.max(1,Number(item.quantity)+delta);if(delta>0&&(!p||next>Math.min(99,Number(p.stock_quantity||0)))){alert("Available stock limit reached or stock unavailable.");return;}item.quantity=next;saveCart();renderCart();}
 function removeCart(index) {
   cart.splice(index, 1);
   saveCart();
