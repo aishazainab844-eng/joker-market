@@ -1091,7 +1091,7 @@ function renderSellerTools() {
     <label for="newProductPrice">Price in naira</label><input id="newProductPrice" type="number" min="1" placeholder="Price">
     <label for="newProductImage">Image URL</label><input id="newProductImage" type="url" placeholder="https://...">
     <label for="newProductStock">Stock quantity</label><input id="newProductStock" type="number" min="0" value="1">
-    <button type="button" onclick="submitProduct()">Submit product for approval</button><div id="newProductNotice"></div></details>
+    <label for="newProductVariants">Sizes, colours and quantities (preview)</label><textarea id="newProductVariants" placeholder="42, Black, 50&#10;43, White, 50"></textarea><p class="small">One variant per line: size, colour, quantity. Variant submission is not enabled until checkout supports it.</p><button type="button" onclick="submitProduct()">Submit product for approval</button><div id="newProductNotice"></div></details>
       <div class="panel seller-assistant" id="sellerRecent" data-seller-view="orders"><h3>Seller delivery assistant</h3><div id="sellerOrderList" role="status">Checking your orders…</div></div>
     </div>
   </div>`;
@@ -1222,6 +1222,7 @@ async function submitProduct() {
   const price = Number(el("newProductPrice").value);
   const imageUrl = el("newProductImage").value.trim();
   const stock = Number(el("newProductStock").value);
+  if (el("newProductVariants")?.value.trim()) { showMessage("newProductNotice", "Variant submission is not enabled yet. Your entries have not been saved.", "error"); return; }
 
   if (!name || !Number.isFinite(price) || price <= 0 || !Number.isInteger(stock) || stock < 0) {
     showMessage("newProductNotice", "Enter a product name, a valid price and a valid stock quantity.", "error");
