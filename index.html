@@ -1182,6 +1182,8 @@ function renderSellerDelivery(order) {
   let deliveryDetails = "";
   if (order.cancelled_at || order.cancellation_requested_at || ["cancelled", "canceled", "returned"].includes(delivery) || ["refunded", "reversed", "chargeback"].includes(payment)) {
     instruction = "Hold this order and check with Joker Market support.";
+  } else if (payment === "test_paid") {
+    instruction = "Test payment successful. Do not prepare or dispatch this order.";
   } else if (["paid", "success"].includes(payment)) {
     if (order.delivered_at || delivery === "delivered") instruction = "This order is marked delivered.";
     else if (order.dispatched_at || ["dispatched", "shipped", "in_transit"].includes(delivery)) instruction = "This order is already on its way.";
@@ -1243,8 +1245,8 @@ function orderCodeLabel(id) {
 
 function renderOrderSummary(order) {
   return `<div class="panel">${orderCodeLabel(order.id)}
-    <p>Payment: ${escapeHtml(order.payment_status || "Pending")}</p>
-    <p>Delivery: ${escapeHtml(order.delivery_status || "Pending")}</p>
+    <p>Payment: ${escapeHtml(order.payment_status === "test_paid" ? "Test payment successful — no real funds or delivery" : order.payment_status || "Pending")}</p>
+    <p>Delivery: ${escapeHtml(order.payment_status === "test_paid" ? "Test order — no real delivery" : order.delivery_status || "Pending")}</p>
     <p>Total: ${order.total_paid == null ? "Unavailable" : naira(order.total_paid)}</p>
   </div>`;
 }
@@ -1784,6 +1786,7 @@ async function jmMarketplacePaymentReturn(){
  const uid=currentUser.id;
  const {data:c,error:e}=await db.from("marketplace_checkouts").select("id,payment_status,total_amount").eq("payment_reference",ref).eq("buyer_id",uid).maybeSingle();if(e||!c)throw Error("Unavailable");
  if(currentUser?.id!==uid)return;
+ if(c.payment_status==="test_paid"){title.textContent="Test payment successful";msg.textContent="Verified test amount: "+naira(c.total_amount)+". No real funds or delivery.";finish();return;}
  if(c.payment_status==="paid"){title.textContent="Payment successful";msg.textContent="Your order is confirmed. Amount: "+naira(c.total_amount);finish();return;}
  await db.functions.invoke("jm-recover-test-payment",{body:{reference:ref}});
  if(currentUser?.id!==uid)return;
