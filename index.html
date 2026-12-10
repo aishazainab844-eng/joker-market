@@ -1138,6 +1138,17 @@ async function loadSellerDashboard() {
   list.innerHTML = items.error ? "Products unavailable." : (items.data || []).map(item =>
     `<div class="seller-list-row"><strong>${escapeHtml(item.name)}</strong>${productCodeLabel(item.id)}<small>${naira(item.price)} · ${escapeHtml(item.status)} · Stock: ${Number(item.stock_quantity || 0)}</small></div>`
   ).join("") || "No products to show.";
+  if (!items.error && items.data?.length) {
+    const {data: variants,error: variantError}=await db.from("jm_product_variants").select("product_id,sku,size,colour,stock_quantity").in("product_id",items.data.map(p=>p.id));
+    if (!sellerAccess || currentUser?.id!==userId || status!==el("sellerProductFilter").value) return;
+    if (!variantError) Array.from(list.children).forEach((row,i)=>{
+      const product=items.data[i]; if(!product)return;
+      const detail=document.createElement("div");
+      const matches=(variants||[]).filter(v=>v.product_id===product.id);
+      detail.textContent=matches.length?matches.map(v=>[v.size,v.colour,v.stock_quantity+" in stock",v.sku].filter(Boolean).join(" · ")).join("\n"):"No size/colour variants configured.";
+      detail.style.whiteSpace="pre-line";row.append(detail);
+    });
+  }
   el("sellerProductCount").textContent = approved.count ?? "Unavailable";
   el("sellerOrderCount").textContent = count.count ?? "Unavailable";
   for(const [id,r] of [["sellerTotalProducts",allProducts],["sellerPendingProducts",pendingProducts],["sellerWithdrawalCount",withdrawals]])el(id).textContent=r.error||r.count==null?"Unavailable":r.count;
