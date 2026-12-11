@@ -214,7 +214,6 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
   <nav>
     <div class="logo">JOKER MARKET</div>
     <div class="navlinks">
-      <button type="button" onclick="openSpin()">Spin &amp; Win</button>
       <button type="button" onclick="showPage('home')">Home</button>
       <button type="button" onclick="showPage('cart')">Cart (<span id="cartCount">0</span>)</button>
       <button type="button" id="adminNav" class="hidden" onclick="showPage('admin')">Admin dashboard</button>
@@ -266,12 +265,9 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
       <input id="search" type="search" aria-label="Search products" placeholder="Search Joker Market" oninput="renderProducts()">
       <select id="category" aria-label="Category" onchange="renderProducts()"><option value="">All categories</option></select>
     </div>
-    <div class="shop-play"><div><strong>Joker Rewards</strong><small>Promotions in preparation</small></div><div class="actions"><button type="button" onclick="openSpin()">Welcome spin</button><button type="button" class="friday-link hidden" id="fridaySpinLink" onclick="openFridaySpin()">Friday prize spin</button></div></div>
-    <div class="notice launch-notice"><strong>Joker Market preview</strong><p>Browse the shop while we prepare checkout. Target preview launch: January 10, 2027.</p></div>
-    <div class="panel" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button type="button" class="secondary" onclick="openSpin()">Welcome coupons</button><button type="button" class="secondary" onclick="openFridaySpin()">Friday rewards</button><button type="button" class="secondary" onclick="document.getElementById('jmGiftPreview').showModal()">Free gifts</button><button type="button" class="secondary" onclick="document.getElementById('productArea').scrollIntoView({behavior:'smooth'})">Browse products</button></div><div id="buyerCategories" class="buyer-categories" aria-label="Shop categories"></div><div class="buyer-trust"><span>Home delivery planned</span><span>Secure checkout in testing</span><span>Customer support</span></div><div class="buyer-list-heading"><h2 id="productArea">Discover products</h2><select id="buyerSort" aria-label="Sort products" onchange="renderProducts()"><option value="">Latest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
+<div id="buyerCategories" class="buyer-categories" aria-label="Shop categories"></div><div class="buyer-list-heading"><h2 id="productArea">Discover products</h2><select id="buyerSort" aria-label="Sort products" onchange="renderProducts()"><option value="">Latest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></div>
     <div id="products" class="grid"></div>
     <div id="productNotice" class="notice">Loading products...</div>
-    <form class="panel website-rating" onsubmit="saveWebsiteRating(event)"><label for="websiteScore">Rate Joker Market</label><select id="websiteScore" required><option value="">Choose a rating</option><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select><label for="websiteFeedback">What do you think of Joker Market? (optional)</label><textarea id="websiteFeedback" maxlength="400" placeholder="Tell us what worked or what could improve"></textarea><button type="submit">Save feedback</button><p id="websiteRatingResult" role="status"></p></form>
   </section>
 
   <section id="auth">
@@ -582,7 +578,6 @@ function showPage(id) {
   page.classList.add("active");
   el("buyerBottom").hidden=!["home","cart","account","auth","support"].includes(id)|| (id==="account"&&sellerAccess);
   if (id === "aiCommand") loadCloudOperations();
-  if (id === "home") showShopSpins();
   if (id === "cart" || id === "checkout") renderCart();
   if (id === "account") { refreshAccount(); jmLoadRegionPreferences(); }
   if (id === "admin") {
@@ -768,10 +763,10 @@ async function loadProducts() {
     const shopsResult = await db.from("jm_public_seller_shops").select("seller_id,shop_nickname");
     if (shopsResult.error) throw shopsResult.error;
     const shopNames = new Map((shopsResult.data || []).map(shop => [shop.seller_id, shop.shop_nickname]));
-    productRows = (data || []).map(product => ({...product, shop_nickname: shopNames.get(product.seller_id) || "Joker Market Store"}));
+    productRows = (data || []).filter(product => String(product.category || "").toLowerCase() !== "test" && String(product.name || "").toLowerCase() !== "joker market test product").map(product => ({...product, shop_nickname: shopNames.get(product.seller_id) || "Joker Market Store"}));
     const category = el("category");
     const selected = category.value;
-    const categories = [...new Set(["Furniture",...productRows.map(product => product.category).filter(Boolean)])].sort();
+    const categories = [...new Set(productRows.map(product => product.category).filter(Boolean))].sort();
     category.replaceChildren(new Option("All categories", ""), ...categories.map(name => new Option(name, name)));
     category.value = categories.includes(selected) ? selected : "";
     const chips=el("buyerCategories");chips.replaceChildren();for(const name of ["",...categories]){const b=document.createElement("button");b.type="button";b.textContent=name||"All products";b.onclick=()=>{category.value=name;renderProducts()};b.dataset.category=name;chips.append(b);}
