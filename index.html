@@ -1717,7 +1717,7 @@ async function jmLoadReferralDashboard() {
   try {
     const { data, error } = await db.rpc('jm_get_referral_dashboard');
     if (error) throw error;
-    box.textContent = 'People invited: ' + Number(data.referrals || 0) + ' · Rewards awaiting review: ₦' + Number(data.pending_amount_ngn || 0).toLocaleString('en-NG') + ' · Rewards paid: ₦' + Number(data.paid_amount_ngn || 0).toLocaleString('en-NG') + '. Reward per qualified buyer: ₦500.';
+    box.textContent = 'People invited: ' + Number(data.referrals || 0) + ' · Awaiting review: ' + Number(data.pending_rewards || 0) + ' · Approved, unpaid: ' + Number(data.approved_rewards || 0) + ' · Rewards paid: ₦' + Number(data.paid_amount_ngn || 0).toLocaleString('en-NG') + '. Reward per qualified buyer: ₦500.';
   } catch (error) { box.textContent = 'Referral activity is temporarily unavailable. Please refresh later.'; console.warn('Referral dashboard:', error.message); }
 }
 
