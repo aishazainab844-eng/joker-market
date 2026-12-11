@@ -324,7 +324,7 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
     <div class="panel buyer-account-head"><h2>My account</h2><div id="accountDetails">Sign in to view your account.</div><button id="jmAccountSignIn" type="button" onclick="showPage('auth')">SIGN IN / REGISTER</button><div class="jm-account-shortcuts"><button type="button" onclick="jmAccountAction('orders',this)"><span aria-hidden="true">▤</span>Your orders</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▱</span>Coupons & offers</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▰</span>Credit balance</button></div><div class="jm-account-list"><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">☆</span><b>Your reviews</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▣</span><b>Followed stores</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">◷</span><b>Browsing history</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">♡</span><b>Wishlist</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('address',this)"><span aria-hidden="true">⌖</span><b>Delivery addresses</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('invite',this)"><span aria-hidden="true">♧</span><b>Invite and earn</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('support',this)"><span aria-hidden="true">☏</span><b>Customer support</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('ai',this)"><span aria-hidden="true">✦</span><b>Joker Market AI</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('settings',this)"><span aria-hidden="true">⚙</span><b>Settings</b><span aria-hidden="true">›</span></button></div><p id="jmAccountNotice" role="status"></p></div>
     <div class="panel hidden" id="sellerApplicationPanel">
       <h3>Invited seller registration</h3><div class="panel"><h3>Identity verification</h3><p>BVN or NIN verification and confirmed age of 18+ are required. Do not enter your identity number here.</p><p id="sellerIdentityStatus" aria-live="polite">Checking verification status…</p><button type="button" class="secondary" onclick="loadSellerIdentityStatus()">Refresh verification status</button><p class="small">Identity provider connection is pending. New verification cannot be completed yet.</p></div><label>Invitation code<input id="sellerInviteCode" autocomplete="off" placeholder="Private invitation code"></label><label><input id="sellerAdult" type="checkbox" style="width:auto"> I confirm I am at least 18 years old.</label><p class="muted">Submit your business details for review.</p>
-      <label for="sellerRegistrationCountry">Business country</label><select id="sellerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select><p class="small">Seller applications currently open for Nigeria only. International verification is pending.</p><label for="businessName">Business name</label><input id="businessName" placeholder="Business name">
+      <label for="sellerRegistrationCountry">Business country</label><select id="sellerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select><p class="small">Seller applications currently open for Nigeria only. International verification is pending.</p><label for="businessName">Business name (private)</label><input id="businessName" placeholder="Business name"><label for="shopNickname">Shop nickname (buyers will see this)</label><input id="shopNickname" maxlength="30" minlength="3" placeholder="e.g. Zara Footwear"><p class="small">Choose a unique shop name. Buyers will not see your personal name or address.</p>
       <label for="businessPhone">Business phone</label><input id="businessPhone" type="tel" placeholder="Business contact phone">
       <label for="businessDescription">Business description</label><textarea id="businessDescription" placeholder="Tell us about your business"></textarea>
       <button type="button" onclick="submitSellerApplication()">Submit seller application</button><div id="sellerNotice"></div>
@@ -751,7 +751,10 @@ async function loadProducts() {
       .eq("status", "approved")
       .order("created_at", { ascending: false });
     if (error) throw error;
-    productRows = data || [];
+    const shopsResult = await db.from("jm_public_seller_shops").select("seller_id,shop_nickname");
+    if (shopsResult.error) throw shopsResult.error;
+    const shopNames = new Map((shopsResult.data || []).map(shop => [shop.seller_id, shop.shop_nickname]));
+    productRows = (data || []).map(product => ({...product, shop_nickname: shopNames.get(product.seller_id) || "Joker Market Store"}));
     const category = el("category");
     const selected = category.value;
     const categories = [...new Set(["Furniture",...productRows.map(product => product.category).filter(Boolean)])].sort();
@@ -806,7 +809,7 @@ function shopCard(product) {
   const id = escapeHtml(product.id);
   return `<article class="product shop-card">
     <button type="button" class="shop-photo" aria-label="View ${escapeHtml(product.name)}" onclick="openProduct('${id}')">${shopPhoto(product)}</button>
-    <div class="product-info"><h3>${escapeHtml(product.name)}</h3><p class="price">${naira(product.price)}</p>
+    <div class="product-info"><h3>${escapeHtml(product.name)}</h3><p class="small">${escapeHtml(product.shop_nickname || "Joker Market Store")}</p><p class="price">${naira(product.price)}</p>
     <button type="button" class="shop-add" ${Number(product.stock_quantity||0)<1?"disabled":""} onclick="addToCart('${id}')">${Number(product.stock_quantity||0)<1?"Out of stock":"Add to cart"}</button></div>
   </article>`;
 }
@@ -822,7 +825,7 @@ function openProduct(id) {
   const similar = productRows.filter(row => row.id !== product.id && row.category === product.category).slice(0, 4);
   const description = String(product.description || "");
   el("productDetails").innerHTML = `<div class="product-detail">${shopPhoto(product)}<div>
-    <h2>${escapeHtml(product.name)}</h2>${productCodeLabel(product.id)}<p class="price">${naira(product.price)}</p>
+    <h2>${escapeHtml(product.name)}</h2><p class="small">Store: ${escapeHtml(product.shop_nickname || "Joker Market Store")}</p>${productCodeLabel(product.id)}<p class="price">${naira(product.price)}</p>
     ${description.startsWith("CJ product reference:") ? "" : `<p>${escapeHtml(description)}</p>`}
     <button type="button" onclick="addToCart('${escapeHtml(id)}')">Add to cart</button>
     <button type="button" class="secondary" onclick="shareProduct('${escapeHtml(id)}')">Share</button>
@@ -839,7 +842,8 @@ function jmOpenStore(sellerId,productId){
  const root=el("productDetails");root.replaceChildren();
  const back=document.createElement("button");back.type="button";back.className="secondary";back.textContent="‹ Back to product";back.onclick=()=>openProduct(productId);root.append(back);
  const panel=document.createElement("div");panel.className="jm-store-profile";
- panel.innerHTML='<div class="jm-store-avatar" aria-hidden="true">▣</div><h2>Seller store</h2><p class="muted">Public store name and logo not available yet</p><div class="jm-store-stats"><div><b>—</b>Followers</div><div><b>—</b>Rating</div><div><b>—</b>Completed sales</div></div><p class="muted">Joining date unavailable</p><button type="button" disabled>Follow · coming soon</button>';
+ const shopName=rows[0]?.shop_nickname||productRows.find(p=>p.seller_id===sellerId)?.shop_nickname||"Joker Market Store";
+ panel.innerHTML='<div class="jm-store-avatar" aria-hidden="true">▣</div><h2>'+escapeHtml(shopName)+'</h2><p class="muted">Joker Market shop</p><div class="jm-store-stats"><div><b>—</b>Followers</div><div><b>—</b>Rating</div><div><b>—</b>Completed sales</div></div><p class="muted">Joining date unavailable</p><button type="button" disabled>Follow · coming soon</button>';
  root.append(panel);
  const heading=document.createElement("h3");heading.textContent="Approved products ("+rows.length+" loaded)";root.append(heading);
  const grid=document.createElement("div");grid.className="shop-grid";grid.innerHTML=rows.map(shopCard).join("");root.append(grid);
@@ -993,23 +997,26 @@ async function submitSellerApplication() {
   if(!isSellerPortal()||!el("sellerAdult").checked||! /^[0-9a-f-]{36}$/i.test(invite)){showMessage("sellerNotice","A valid invitation and age confirmation are required.","error");return;}
   if(el("sellerRegistrationCountry").value!=="NG"){showMessage("sellerNotice","Seller applications are currently available only in Nigeria.","error");return;}
   const businessName = el("businessName").value.trim();
+  const shopNickname = el("shopNickname").value.trim();
   const businessPhone = el("businessPhone").value.trim();
   const description = el("businessDescription").value.trim();
-  if (!businessName || !businessPhone) {
-    showMessage("sellerNotice", "Business name and business phone are required.", "error");
+  if (!businessName || !shopNickname || shopNickname.length < 3 || shopNickname.length > 30 || !businessPhone) {
+    showMessage("sellerNotice", "Business name, a 3–30 character shop nickname and business phone are required.", "error");
     return;
   }
   try {
     const { error } = await db.from("seller_applications").insert({
       user_id: currentUser.id,
       business_name: businessName,
+      shop_nickname: shopNickname,
       invite_code: invite,
       phone: businessPhone,
       description: description,
       status: "pending"
     });
     if (error) throw error;
-    showMessage("sellerNotice", "Your seller application has been submitted for review.", "success");
+    showMessage("sellerNotice", "Application received. Your shop nickname is reserved for review. Buyers will see it only after approval.", "success");
+    el("shopNickname").value = "";
   } catch (error) {
     showMessage("sellerNotice", "Application could not be submitted: " + error.message, "error");
   }
