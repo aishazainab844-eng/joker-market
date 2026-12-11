@@ -1209,10 +1209,9 @@ if(!uid){out.textContent="Sign in first.";return;}
 try{const {data,error}=await db.from("jm_seller_identity_requests").select("status,method,adult_confirmed,checked_at").eq("seller_id",uid).maybeSingle();if(currentUser?.id!==uid)return;if(error)throw error;out.textContent=data?.status==="verified"&&data.adult_confirmed?"Identity verified (18+)":data?.status==="rejected"?"Verification rejected. Contact support.":data?.status==="pending"?"Verification pending.":"Not verified — provider setup pending.";}catch{if(currentUser?.id===uid)out.textContent="Verification status unavailable.";}
 }
 async function jmDetectVisitorRegion(){
- const visitorLabel=el('jmVisitorRegion');
  let saved={};
  try{saved=JSON.parse(localStorage.getItem('jm_region_preferences')||'{}');}catch(e){}
- if(saved.country&&saved.currency){if(visitorLabel)visitorLabel.textContent='Using your saved country preference. Change it anytime in Account → Settings.';return;}
+ if(saved.country&&saved.currency){return;}
  try{
   const response=await fetch('https://ipapi.co/json/',{headers:{Accept:'application/json'}});
   if(!response.ok)throw new Error('Country lookup unavailable');
@@ -1224,10 +1223,9 @@ async function jmDetectVisitorRegion(){
   const currencySelect=el('jmPreferredCurrency');
   if(countrySelect)countrySelect.value=Array.from(countrySelect.options).some(option=>option.value===countryCode)?countryCode:'OTHER';
   if(currencySelect&&currency&&Array.from(currencySelect.options).some(option=>option.value===currency))currencySelect.value=currency;
-  if(visitorLabel)visitorLabel.textContent='Welcome! It looks like you are browsing from '+String(data.country_name||'your country')+'. Country detection can be approximate; change your preference in Account → Settings.';
   const regionNotice=el('jmRegionNotice');
   if(regionNotice)regionNotice.textContent='Detected '+String(data.country_name||countryCode)+' ('+countryCode+'). Choose your preferred currency below and save if you want to keep it on this device. Product prices and checkout still use NGN; conversion and international delivery are not active yet.';
- }catch(error){if(visitorLabel)visitorLabel.textContent='We could not detect your country automatically. You can choose it in Account → Settings.';console.warn('Joker Market country detection:',error.message);}
+ }catch(error){console.warn('Joker Market country detection:',error.message);}
 }
 function jmLoadRegionPreferences(){
  try{const saved=JSON.parse(localStorage.getItem('jm_region_preferences')||'{}');if(saved.country&&el('jmPreferredCountry'))el('jmPreferredCountry').value=saved.country;if(saved.currency&&el('jmPreferredCurrency'))el('jmPreferredCurrency').value=saved.currency;}catch(e){}
