@@ -322,6 +322,20 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
 
   <section id="account">
     <div class="panel buyer-account-head"><h2>My account</h2><div id="accountDetails">Sign in to view your account.</div><button id="jmAccountSignIn" type="button" onclick="showPage('auth')">SIGN IN / REGISTER</button><div class="jm-account-shortcuts"><button type="button" onclick="jmAccountAction('orders',this)"><span aria-hidden="true">▤</span>Your orders</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▱</span>Coupons & offers</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▰</span>Credit balance</button></div><div class="jm-account-list"><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">☆</span><b>Your reviews</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▣</span><b>Followed stores</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">◷</span><b>Browsing history</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">♡</span><b>Wishlist</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('address',this)"><span aria-hidden="true">⌖</span><b>Delivery addresses</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('invite',this)"><span aria-hidden="true">♧</span><b>Invite and earn</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('support',this)"><span aria-hidden="true">☏</span><b>Customer support</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('ai',this)"><span aria-hidden="true">✦</span><b>Joker Market AI</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('settings',this)"><span aria-hidden="true">⚙</span><b>Settings</b><span aria-hidden="true">›</span></button></div><p id="jmAccountNotice" role="status"></p></div>
+    <div class="panel" id="jmRegionSettings">
+      <h3>Country &amp; currency preferences</h3>
+      <p class="small">Choose your home country and preferred currency. This saves your preference on this device only; it does not change product prices or convert payments yet.</p>
+      <label for="jmPreferredCountry">Country / region</label>
+      <select id="jmPreferredCountry">
+        <option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CA">Canada</option><option value="AU">Australia</option><option value="CN">China</option><option value="AE">United Arab Emirates</option><option value="IN">India</option><option value="OTHER">Other country</option>
+      </select>
+      <label for="jmPreferredCurrency">Preferred currency</label>
+      <select id="jmPreferredCurrency">
+        <option value="NGN">NGN — Nigerian naira</option><option value="GHS">GHS — Ghanaian cedi</option><option value="KES">KES — Kenyan shilling</option><option value="ZAR">ZAR — South African rand</option><option value="GBP">GBP — British pound</option><option value="USD">USD — US dollar</option><option value="CAD">CAD — Canadian dollar</option><option value="AUD">AUD — Australian dollar</option><option value="CNY">CNY — Chinese yuan</option><option value="AED">AED — UAE dirham</option><option value="INR">INR — Indian rupee</option>
+      </select>
+      <button type="button" onclick="jmSaveRegionPreferences()">Save preferences</button>
+      <p id="jmRegionNotice" class="small" role="status">Current marketplace checkout is Nigeria / NGN. International payments, shipping and currency conversion are not active yet.</p>
+    </div>
     <div class="panel hidden" id="sellerApplicationPanel">
       <h3>Invited seller registration</h3><div class="panel"><h3>Identity verification</h3><p>BVN or NIN verification and confirmed age of 18+ are required. Do not enter your identity number here.</p><p id="sellerIdentityStatus" aria-live="polite">Checking verification status…</p><button type="button" class="secondary" onclick="loadSellerIdentityStatus()">Refresh verification status</button><p class="small">Identity provider connection is pending. New verification cannot be completed yet.</p></div><label>Invitation code<input id="sellerInviteCode" autocomplete="off" placeholder="Private invitation code"></label><label><input id="sellerAdult" type="checkbox" style="width:auto"> I confirm I am at least 18 years old.</label><p class="muted">Submit your business details for review.</p>
       <label for="sellerRegistrationCountry">Business country</label><select id="sellerRegistrationCountry"><option value="">Select country</option><option value="NG">Nigeria</option><option value="GH">Ghana</option><option value="KE">Kenya</option><option value="ZA">South Africa</option><option value="GB">United Kingdom</option><option value="US">United States</option><option value="CN">China</option><option value="AE">United Arab Emirates</option></select><p class="small">Seller applications currently open for Nigeria only. International verification is pending.</p><label for="businessName">Business name (private)</label><input id="businessName" placeholder="Business name"><label for="shopNickname">Shop nickname (buyers will see this)</label><input id="shopNickname" maxlength="30" minlength="3" placeholder="e.g. Zara Footwear"><p class="small">Choose a unique shop name. Buyers will not see your personal name or address.</p>
@@ -570,7 +584,7 @@ function showPage(id) {
   if (id === "aiCommand") loadCloudOperations();
   if (id === "home") showShopSpins();
   if (id === "cart" || id === "checkout") renderCart();
-  if (id === "account") refreshAccount();
+  if (id === "account") { refreshAccount(); jmLoadRegionPreferences(); }
   if (id === "admin") {
     if (adminAccess) { selectAdminView("adminOverview"); loadAdmin(); loadAdminBriefing(); }
     else showMessage("adminNotice", "Admin permission has not been confirmed for this account.", "error");
@@ -1028,6 +1042,14 @@ if(!out)return;out.textContent="Checking verification status…";
 if(!uid){out.textContent="Sign in first.";return;}
 try{const {data,error}=await db.from("jm_seller_identity_requests").select("status,method,adult_confirmed,checked_at").eq("seller_id",uid).maybeSingle();if(currentUser?.id!==uid)return;if(error)throw error;out.textContent=data?.status==="verified"&&data.adult_confirmed?"Identity verified (18+)":data?.status==="rejected"?"Verification rejected. Contact support.":data?.status==="pending"?"Verification pending.":"Not verified — provider setup pending.";}catch{if(currentUser?.id===uid)out.textContent="Verification status unavailable.";}
 }
+function jmLoadRegionPreferences(){
+ try{const saved=JSON.parse(localStorage.getItem("jm_region_preferences")||"{}");if(saved.country&&el("jmPreferredCountry"))el("jmPreferredCountry").value=saved.country;if(saved.currency&&el("jmPreferredCurrency"))el("jmPreferredCurrency").value=saved.currency;}catch(e){}
+}
+function jmSaveRegionPreferences(){
+ const country=el("jmPreferredCountry")?.value||"NG",currency=el("jmPreferredCurrency")?.value||"NGN";
+ localStorage.setItem("jm_region_preferences",JSON.stringify({country,currency}));
+ const notice=el("jmRegionNotice");if(notice)notice.textContent="Saved on this device. Preference: "+country+" / "+currency+". Prices and checkout still use Nigeria / NGN; currency conversion and international delivery are not active yet.";
+}
 function jmAccountAction(action,button){
  const notice=el("jmAccountNotice");notice.textContent="";
  if(action==="support"||action==="ai"){showPage("support");return;}
@@ -1035,7 +1057,7 @@ function jmAccountAction(action,button){
  if(action==="orders"){loadMyOrders();el("buyerOrders").scrollIntoView({behavior:"smooth"});return;}
  if(action==="invite"){el("jmInvitePanel").scrollIntoView({behavior:"smooth"});return;}
  if(action==="address"){showPage("cart");el("deliveryAddress").focus();return;}
- if(action==="settings"){el("accountDetails").scrollIntoView({behavior:"smooth"});notice.textContent="Your account details are shown above. Additional settings are coming soon.";return;}
+ if(action==="settings"){jmLoadRegionPreferences();el("jmRegionSettings").scrollIntoView({behavior:"smooth"});notice.textContent="Manage your country and currency preferences below.";return;}
  notice.textContent=button.textContent.trim().replace(/^[^\p{L}]+/u,"").replace(/›$/,"").trim()+" — coming soon.";
 }
 function refreshAccount() {
