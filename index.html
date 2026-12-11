@@ -348,7 +348,7 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
     </div>
     <div id="sellerTools" class="hidden"></div>
     <div class="panel" id="buyerOrders"><h3>My orders</h3><button type="button" class="secondary" onclick="loadMyOrders()">Refresh orders</button><div id="myOrders"></div></div>
-    <div class="panel" id="jmInvitePanel"><h3>Invite friends</h3><p>Share JOKER MARKET with friends.</p><button type="button" onclick="copyInvite()">Copy invite link</button><div id="inviteNotice"></div></div>
+    <div class="panel" id="jmInvitePanel"><h3>Invite friends &amp; earn</h3><p>Invite someone new to Joker Market. Earn ₦500 after their qualifying order of at least ₦18,000 is paid and they confirm delivery. Rewards are reviewed before payment.</p><button type="button" onclick="copyInvite()">Get my referral link</button><div id="jmReferralStats" class="notice" aria-live="polite">Sign in to view your referral activity.</div><div id="inviteNotice" role="status"></div></div>
   </section>
 
   <section id="admin">
@@ -734,6 +734,8 @@ async function afterLogin() {
     return;
   }
   currentUser = data.user;
+  await jmProcessReferralAttribution();
+  await jmLoadReferralDashboard();
   await refreshPermissions();
   el("signInNav").classList.add("hidden");
   el("signOutNav").classList.remove("hidden");
@@ -1674,10 +1676,39 @@ async function shareJokerMarket() {
   catch (error) { if (error.name !== 'AbortError') showMessage('inviteNotice','Share this link: '+url,'notice'); }
 }
 
+async function jmLoadReferralDashboard() {
+  if (!currentUser) return;
+  const box = el('jmReferralStats'); if (!box) return;
+  box.textContent = 'Loading your referral activity…';
+  try {
+    const { data, error } = await db.rpc('jm_get_referral_dashboard');
+    if (error) throw error;
+    box.textContent = 'People invited: ' + Number(data.referrals || 0) + ' · Rewards awaiting review: ₦' + Number(data.pending_amount_ngn || 0).toLocaleString('en-NG') + ' · Rewards paid: ₦' + Number(data.paid_amount_ngn || 0).toLocaleString('en-NG') + '. Reward per qualified buyer: ₦500.';
+  } catch (error) { box.textContent = 'Referral activity is temporarily unavailable. Please refresh later.'; console.warn('Referral dashboard:', error.message); }
+}
+
+async function jmProcessReferralAttribution() {
+  if (!currentUser) return;
+  let code = '';
+  try { code = localStorage.getItem('jm_pending_referral_code') || ''; } catch {}
+  if (!code) return;
+  try {
+    const { data, error } = await db.rpc('jm_register_referral', { p_code: code });
+    if (error) throw error;
+    if (data?.registered || data?.reason) { try { localStorage.removeItem('jm_pending_referral_code'); } catch {} }
+  } catch (error) { console.warn('Referral registration:', error.message); }
+}
+
 async function copyInvite() {
-  const url = location.origin + location.pathname;
-  try { if (navigator.share) await navigator.share({title:'Join Joker Market',text:'Discover products and shops on Joker Market.',url}); else { await navigator.clipboard.writeText(url); showMessage('inviteNotice','Joker Market link copied. Referral rewards are not active yet.','success'); } }
-  catch (error) { if (error.name !== 'AbortError') showMessage('inviteNotice','Share this link: '+url+'. Referral rewards are not active yet.','notice'); }
+  if (!currentUser) { showMessage('inviteNotice','Please sign in to create your personal referral link.','notice'); return; }
+  try {
+    const { data: code, error } = await db.rpc('jm_get_or_create_referral_code');
+    if (error || !code) throw error || new Error('Referral link unavailable');
+    const url = location.origin + location.pathname + '?ref=' + encodeURIComponent(code);
+    const shareData = { title:'Join Joker Market', text:'Shop products and stores on Joker Market. I invited you — use my link to join.', url };
+    if (navigator.share) await navigator.share(shareData);
+    else { await navigator.clipboard.writeText(url); showMessage('inviteNotice','Your personal referral link is copied. Share it with friends.','success'); }
+  } catch (error) { if (error.name !== 'AbortError') showMessage('inviteNotice','Could not create or share your referral link. Please try again.','error'); }
 }
 
 async function copySupportMessage() {
@@ -1695,6 +1726,8 @@ async function copySupportMessage() {
 }
 
 async function initialize() {
+  const incomingReferral = new URLSearchParams(location.search).get("ref");
+  if (incomingReferral && /^[0-9a-f-]{36}$/i.test(incomingReferral)) { try { localStorage.setItem("jm_pending_referral_code", incomingReferral); } catch {} }
   jmDetectVisitorRegion();
   try {
     const savedCart = JSON.parse(localStorage.getItem("joker_market_cart") || "[]");
