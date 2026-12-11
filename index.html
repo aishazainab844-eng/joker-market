@@ -737,6 +737,7 @@ async function afterLogin() {
   await jmProcessReferralAttribution();
   await jmLoadReferralDashboard();
   await refreshPermissions();
+  if (adminAccess) await jmLoadAdminReferralRewards();
   el("signInNav").classList.add("hidden");
   el("signOutNav").classList.remove("hidden");
   el("adminNav").classList.toggle("hidden", !adminAccess);
