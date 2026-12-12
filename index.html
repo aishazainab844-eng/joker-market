@@ -1060,11 +1060,6 @@ function openSpin() {
 }
 
 function addToCart(id) {
-  if (!currentUser) {
-    showMessage("productNotice", "Sign in before selecting a product.", "error");
-    showPage("auth");
-    return;
-  }
   const product = productRows.find(item => String(item.id) === String(id));
   if (!product) return;
   if (Number(product.stock_quantity || 0) < 1) {
