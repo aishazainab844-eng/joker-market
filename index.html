@@ -436,7 +436,7 @@ body:has(#auth.active) main{width:100%;max-width:600px;margin:0 auto;padding:0 c
     </div>
   </section>
 
-  <section id="checkout"><div class="panel"><button type="button" class="secondary" onclick="showPage('cart')">← Back to cart</button><h2>Checkout</h2><p>Delivery country: Nigeria</p><div class="hidden" id="internationalCheckout"><select id="checkoutMarketCountry"><option value="NG">Nigeria</option></select><p id="checkoutMarketInfo"></p></div><h3>Home delivery</h3>      <div id="deliveryFields" class="hidden">
+  <section id="checkout"><div class="panel"><button type="button" class="secondary" onclick="showPage('cart')">← Back to cart</button><h2>Checkout</h2><p>Guest checkout · No buyer account required</p><label for="checkoutEmail">Email for payment receipt and order updates</label><input id="checkoutEmail" type="email" autocomplete="email" placeholder="you@example.com" required><p>Delivery country: Nigeria</p><div class="hidden" id="internationalCheckout"><select id="checkoutMarketCountry"><option value="NG">Nigeria</option></select><p id="checkoutMarketInfo"></p></div><h3>Home delivery</h3>      <div id="deliveryFields" class="hidden">
         <label for="deliveryAddress">Delivery address</label><textarea id="deliveryAddress" placeholder="House number, street, town, state"></textarea>
         <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
         <button id="testCheckoutButton" type="button" disabled onclick="placeOrder()">Checkout coming soon</button>
@@ -746,7 +746,7 @@ function showPage(id) {
     if (!currentUser) showMessage("authNotice", "Sign in with your admin account.");
     return;
   }
-  if ((id === "cart" || id === "checkout") && !currentUser) { showPage("auth"); return; }
+  /* Buyers may open cart and checkout without a registered account. */
   document.querySelectorAll("main section").forEach(section => section.classList.remove("active"));
   page.classList.add("active");
   el("buyerBottom").hidden=!["home","cart","account","auth","support"].includes(id)|| (id==="account"&&sellerAccess);
@@ -1095,7 +1095,7 @@ async function shareProduct(id) {
   }
 }
 
-function canTestCheckout() { return currentUser?.email?.toLowerCase() === "chukuwemmanuel524@gmail.com" && cart.length === 1 && cart[0].name === "Joker Market Test Product"; }
+function canTestCheckout() { return el("checkoutEmail")?.value.trim().toLowerCase() === "chukuwemmanuel524@gmail.com" && cart.length === 1 && cart[0].name === "Joker Market Test Product"; }
 function renderCart() {
  const testButton=el("testCheckoutButton"); if(testButton){testButton.disabled=!canTestCheckout();testButton.textContent=canTestCheckout()?"Test Checkout (no real money)":"Checkout coming soon";}
   el("buyerAdminSandbox")?.classList.toggle("hidden",!adminAccess);
@@ -1117,7 +1117,7 @@ function renderCart() {
       <button type="button" class="danger" onclick="removeCart(${index})">Remove</button>
     </div>`).join("");
   el("cartTotal").textContent = "Total: " + naira(cart.reduce((total, item) => total + Number(item.price) * Number(item.quantity), 0));
-  el("deliveryFields").classList.toggle("hidden", !currentUser);
+  el("deliveryFields").classList.remove("hidden");
   saveCart();
 }
 
@@ -1137,20 +1137,28 @@ async function placeOrder() {
     showMessage("cartNotice", "Payments are paused during the preview.");
     return;
   }
-  if (!currentUser) {
-    showPage("auth");
-    return;
-  }
   if (!cart.length) return;
+  const email = el("checkoutEmail").value.trim().toLowerCase();
   const address = el("deliveryAddress").value.trim();
   const phone = el("deliveryPhone").value.trim();
+  if (!email || !el("checkoutEmail").checkValidity()) {
+    showMessage("cartNotice", "Enter a valid email address for your receipt.", "error");
+    el("checkoutEmail").focus();
+    return;
+  }
   if (!address || !phone) {
     showMessage("cartNotice", "Enter your delivery address and contact phone.", "error");
     return;
   }
   try {
+    if (!currentUser) {
+      const { data: guestData, error: guestError } = await db.auth.signInAnonymously();
+      if (guestError || !guestData?.user) throw new Error("Guest checkout is not enabled yet. Please try again later.");
+      currentUser = guestData.user;
+    }
     const { data, error } = await db.functions.invoke("create-marketplace-checkout", {
       body: {
+        buyer_email: email,
         items: cart.map(item => ({ product_id: item.id, quantity: item.quantity })),
         delivery_address: address,
         delivery_phone: phone
