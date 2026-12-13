@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173578">
+<title>Apply to sell | Joker Market</title>
+<meta name="description" content="Apply to become a seller on Joker Market.">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#182033;background:#f3f5fa}*{box-sizing:border-box}body{margin:0}header{background:#173578;color:#fff;padding:18px 16px}header strong{font-size:21px;letter-spacing:.5px}header p{margin:5px 0 0;color:#dce6ff;font-size:13px}main{max-width:680px;margin:28px auto;padding:0 14px}.card{background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:22px;box-shadow:0 8px 30px #17264a0b}h1{font-size:25px;margin:0 0 8px}p{line-height:1.5}.muted{color:#687286;font-size:13px}.steps{background:#f5f7fc;border-radius:10px;padding:12px 16px;margin:16px 0}.steps li{margin:7px 0}label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}input,textarea,select{display:block;width:100%;padding:12px;border:1px solid #d4dbea;border-radius:9px;font:inherit;margin-top:6px}textarea{min-height:105px;resize:vertical}.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.45}.check input{width:auto;margin:2px 0 0}button{border:0;border-radius:9px;background:#2454e6;color:white;padding:13px 17px;font-weight:700;font-size:15px;cursor:pointer;width:100%;margin-top:16px}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#edf1fa;color:#173578}.notice{padding:12px;border-radius:9px;background:#f0f3f9;margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere}.notice.error{background:#fff0ef;color:#a12620}.notice.ok{background:#eaf8ef;color:#146338}.hidden{display:none!important}.auth-switch{text-align:center;margin-top:12px}.auth-switch button{width:auto;margin:0;padding:5px 8px;background:transparent;color:#2454e6}.foot{text-align:center;color:#687286;font-size:12px;margin:20px 0}@media(max-width:520px){main{margin:16px auto}.card{padding:17px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><strong>JOKER MARKET</strong><p>Seller application · Buy smart. Sell easy.</p></header>
+<main>
+<section class="card" id="authCard">
+<h1 id="authTitle">Sign in to continue</h1>
+<p class="muted">A Joker Market account is required to submit and track a seller application.</p>
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="8">
+<button id="authButton" type="button">Sign in</button>
+<p class="auth-switch"><span id="switchText">New to Joker Market?</span> <button id="switchMode" type="button">Create account</button></p>
+<div id="authNotice" class="notice" role="status">Sign in or create an account. If email confirmation is required, confirm your email before signing in.</div>
+</section>
+<section class="card hidden" id="applicationCard">
+<h1>Apply to become a seller</h1>
+<p class="muted">Complete your business details. Your application will be reviewed before seller access is approved.</p>
+<div class="steps"><strong>Application process</strong><ol><li>Submit your business information.</li><li>Joker Market reviews your application.</li><li>If approved, you can set up your seller store.</li></ol></div>
+<label for="invite">Private invitation code</label><input id="invite" autocomplete="off" placeholder="Enter the invitation code sent by Joker Market" required>
+<label for="country">Business country</label><select id="country"><option value="NG">Nigeria</option><option value="OTHER">Other country</option></select>
+<p class="muted">Seller applications are currently open for Nigeria only. International applications are not yet enabled.</p>
+<label class="check"><input id="adult" type="checkbox"><span>I confirm that I am at least 18 years old.</span></label>
+<label for="business">Registered or trading business name</label><input id="business" maxlength="120" placeholder="Your business name" required>
+<label for="shop">Shop name customers will see</label><input id="shop" minlength="3" maxlength="30" placeholder="e.g. Zara Footwear" required>
+<label for="phone">Business phone / WhatsApp number</label><input id="phone" type="tel" maxlength="30" placeholder="Business contact number" required>
+<label for="description">What products do you sell?</label><textarea id="description" maxlength="2000" placeholder="Tell us about your products, whether you are a retailer, wholesaler, distributor or manufacturer, and your delivery coverage."></textarea>
+<button id="submit" type="button">Submit seller application</button>
+<button id="logout" type="button" class="secondary">Sign out</button>
+<div id="appNotice" class="notice" role="status">Your personal identity number, password, bank PIN or card details are not required here.</div>
+</section>
+<p class="foot">Joker Market · Buy smart. Sell easy.</p>
+</main>
+<script>
+const SUPABASE_URL="https://baltrslbppelnbqatrhf.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_71eJDX8BRV3ymfsdDaminQ_NKxCrPaI";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+let createMode=false;
+function note(id,msg,type=""){const e=$(id);e.textContent=msg;e.className="notice"+(type?" "+type:"");}
+async function refresh(){try{const {data,error}=await db.auth.getUser();if(error)throw error;const user=data.user;$("authCard").classList.toggle("hidden",!!user);$("applicationCard").classList.toggle("hidden",!user);if(user){note("appNotice","Signed in as "+user.email+". Complete the form below.");} }catch(e){note("authNotice","Could not check sign-in status. Check your connection and reload.","error");}}
+$("switchMode").onclick=()=>{createMode=!createMode;$("authTitle").textContent=createMode?"Create your Joker Market account":"Sign in to continue";$("authButton").textContent=createMode?"Create account":"Sign in";$("switchText").textContent=createMode?"Already have an account?":"New to Joker Market?";$("switchMode").textContent=createMode?"Sign in":"Create account";$("password").autocomplete=createMode?"new-password":"current-password";};
+$("authButton").onclick=async()=>{const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<8){note("authNotice","Enter a valid email and a password of at least 8 characters.","error");return;}const b=$("authButton");b.disabled=true;try{let r;if(createMode)r=await db.auth.signUp({email,password});else r=await db.auth.signInWithPassword({email,password});if(r.error)throw r.error;if(createMode&&!r.data.session){note("authNotice","Account created. Check your email for the confirmation link, then return here to sign in.","ok");return;}note("authNotice",createMode?"Account created.":"Signed in.","ok");await refresh();}catch(e){note("authNotice",e.message||"Unable to continue. Please try again.","error");}finally{b.disabled=false;}};
+$("submit").onclick=async()=>{const b=$("submit");const {data,error:authError}=await db.auth.getUser();if(authError||!data.user){note("appNotice","Your session expired. Sign in again.","error");await refresh();return;}
+const invite=$("invite").value.trim(),business=$("business").value.trim(),shop=$("shop").value.trim(),phone=$("phone").value.trim(),description=$("description").value.trim();
+if(!/^[0-9a-f-]{36}$/i.test(invite)){note("appNotice","Enter the valid private invitation code supplied by Joker Market.","error");return;}
+if($("country").value!=="NG"){note("appNotice","Seller applications are currently open for Nigeria only.","error");return;}
+if(!$("adult").checked){note("appNotice","You must confirm that you are at least 18 years old to apply as a seller.","error");return;}
+if(!business||shop.length<3||shop.length>30||!phone){note("appNotice","Business name, shop name (3–30 characters) and business phone are required.","error");return;}
+b.disabled=true;note("appNotice","Submitting your application…");try{
+const {error}=await db.from("seller_applications").insert({user_id:data.user.id,business_name:business,shop_nickname:shop,invite_code:invite,phone,description,status:"pending"});
+if(error)throw error;
+note("appNotice","Application submitted successfully. It is pending review; seller access is not active until Joker Market approves it.","ok");
+b.textContent="Application submitted";b.disabled=true;
+}catch(e){note("appNotice",e.message||"Application could not be submitted. Check your invitation code or contact Joker Market support.","error");b.disabled=false;}
+};
+$("logout").onclick=async()=>{await db.auth.signOut();$("submit").disabled=false;$("submit").textContent="Submit seller application";await refresh();};
+db.auth.onAuthStateChange(()=>{setTimeout(refresh,0);});
+refresh();
+</script>
+</body>
+</html>
