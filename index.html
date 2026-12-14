@@ -548,8 +548,12 @@ main{max-width:1240px!important;margin:14px auto!important;padding:0 14px}
   </section>
 
   <section id="checkout"><div class="panel"><button type="button" class="secondary" onclick="showPage('cart')">← Back to cart</button><h2>Checkout</h2><p>Guest checkout · No buyer account required</p><label for="checkoutEmail">Email for payment receipt and order updates</label><input id="checkoutEmail" type="email" autocomplete="email" placeholder="you@example.com" oninput="renderCart()" required><p>Delivery country: Nigeria</p><div class="hidden" id="internationalCheckout"><select id="checkoutMarketCountry"><option value="NG">Nigeria</option></select><p id="checkoutMarketInfo"></p></div><h3>Home delivery</h3>      <div id="deliveryFields" class="hidden">
-        <label for="deliveryAddress">Delivery address</label><textarea id="deliveryAddress" placeholder="House number, street, town, state"></textarea>
-        <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
+        <label for="deliveryState">State</label><input id="deliveryState" type="text" autocomplete="address-level1" placeholder="State" required>
+        <label for="deliveryLga">Local Government Area</label><input id="deliveryLga" type="text" autocomplete="address-level2" placeholder="LGA" required>
+        <label for="deliveryTown">Town / area</label><input id="deliveryTown" type="text" autocomplete="address-level3" placeholder="Town or neighbourhood" required>
+        <label for="deliveryAddress">Street address and house details</label><textarea id="deliveryAddress" autocomplete="street-address" placeholder="Street, house number, landmark" required></textarea>
+        <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" autocomplete="tel" placeholder="Phone number" required>
+        <div class="panel" id="jmOrderBreakdown"><h3>Order summary</h3><p>Products: <strong id="jmSummarySubtotal">₦0</strong></p><p>Delivery: <strong>Quote pending</strong></p><p class="small">Delivery will be confirmed for your location before real payments are enabled. No fee is guessed or added.</p><p id="jmSummaryTotal"><strong>Total: awaiting delivery quote</strong></p></div>
         <button id="testCheckoutButton" type="button" disabled onclick="placeOrder()">Checkout coming soon</button>
       </div>
 <h3 id="jmCheckoutSubtotal"></h3><p id="jmCheckoutTypeNotice">Delivery fees, if applicable, will be shown before payment. Real payments remain paused during preview.</p><div id="cartNotice" role="status"></div></div></section>
@@ -1222,6 +1226,8 @@ function renderCart() {
   const smallButton=el("jmSmallOrderButton");if(smallButton)smallButton.disabled=!cart.length;
   el("jmCheckoutSubtotal").textContent="Product subtotal: "+naira(productSubtotal);
   const typeNotice=el("jmCheckoutTypeNotice");if(typeNotice)typeNotice.textContent=jmCheckoutType==="small_order"?"SMALL-ORDER CHECKOUT selected. This option allows product totals below ₦18,000. Delivery fees are separate and currently not calculated. Payments are paused. Only the approved test product can use Paystack test mode.":"STANDARD CHECKOUT selected. Product subtotal must be at least ₦18,000 before coupon and delivery. Delivery fees do not count. Live payments remain paused; only the approved test product can use Paystack test mode.";
+  if(el("jmSummarySubtotal"))el("jmSummarySubtotal").textContent=naira(productSubtotal);
+  if(el("jmSummaryTotal"))el("jmSummaryTotal").innerHTML="<strong>Total: awaiting delivery quote</strong>";
   if (!cart.length) {
     el("cartList").innerHTML = "<p>Your cart is empty.</p>";
     el("deliveryFields").classList.add("hidden");
@@ -1271,8 +1277,11 @@ async function placeOrder() {
     el("checkoutEmail").focus();
     return;
   }
-  if (!address || !phone) {
-    showMessage("cartNotice", "Enter your delivery address and contact phone.", "error");
+  const state=el("deliveryState")?.value.trim()||"";
+  const lga=el("deliveryLga")?.value.trim()||"";
+  const town=el("deliveryTown")?.value.trim()||"";
+  if (!address || !phone || !state || !lga || !town) {
+    showMessage("cartNotice", "Complete your state, LGA, town, street address and contact phone.", "error");
     return;
   }
   try {
@@ -1287,6 +1296,9 @@ async function placeOrder() {
         items: cart.map(item => ({ product_id: item.id, quantity: item.quantity })),
         checkout_type: jmCheckoutType,
         delivery_address: address,
+        delivery_state: state,
+        delivery_lga: lga,
+        delivery_town: town,
         delivery_phone: phone
       }
     });
