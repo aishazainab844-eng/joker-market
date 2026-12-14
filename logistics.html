@@ -89,24 +89,43 @@ async function loadAll(){
  await loadWallet();
  notice('Logistics records are up to date. Movnn is not connected yet.','success');
 }
-function renderOpsAlerts(groups,parcels){
+async function renderOpsAlerts(groups,parcels){
  const now=Date.now(), alerts=[];
  const ageHours=t=>Math.floor((now-new Date(t).getTime())/3600000);
  for(const g of groups){
   const h=ageHours(g.created_at), ps=parcels.filter(p=>p.group_id===g.id);
-  if(g.status==='exception') alerts.push({level:'urgent',title:'Fulfilment exception needs review',detail:g.package_code+' is marked exception. Review the admin note and contact the responsible party.'});
-  if(g.status==='dispatched'&&!g.outbound_tracking_number) alerts.push({level:'urgent',title:'Dispatched group has no tracking number',detail:g.package_code+' is marked dispatched but has no outbound tracking reference.'});
-  if(['awaiting_inbound','receiving'].includes(g.status)&&h>=48) alerts.push({level:'warning',title:'Group waiting at hub for over 48 hours',detail:g.package_code+' has been in '+g.status.replaceAll('_',' ')+' workflow for about '+h+' hours.'});
+  if(g.status==='exception') alerts.push({key:'group:'+g.id+':exception',group_id:g.id,severity:'urgent',title:'Fulfilment exception needs review',details:g.package_code+' is marked exception. Review the admin note and contact the responsible party.'});
+  if(g.status==='dispatched'&&!g.outbound_tracking_number) alerts.push({key:'group:'+g.id+':missing_tracking',group_id:g.id,severity:'urgent',title:'Dispatched group has no tracking number',details:g.package_code+' is marked dispatched but has no outbound tracking reference.'});
+  if(['awaiting_inbound','receiving'].includes(g.status)&&h>=48) alerts.push({key:'group:'+g.id+':hub_wait',group_id:g.id,severity:'warning',title:'Group waiting at hub for over 48 hours',details:g.package_code+' has been in '+g.status.replaceAll('_',' ')+' workflow for about '+h+' hours.'});
   for(const p of ps){
    const ph=ageHours(p.created_at);
-   if(p.status==='inspection_issue') alerts.push({level:'urgent',title:'Seller parcel inspection issue',detail:g.package_code+' · order '+p.order_id+' needs a human inspection decision.'});
-   if(p.status==='awaiting_seller_dispatch'&&ph>=24) alerts.push({level:'warning',title:'Seller parcel dispatch overdue',detail:g.package_code+' · order '+p.order_id+' has awaited seller dispatch for about '+ph+' hours.'});
-   if(p.status==='in_transit_to_hub'&&ph>=48) alerts.push({level:'warning',title:'Inbound parcel may be delayed',detail:g.package_code+' · order '+p.order_id+' has been inbound for about '+ph+' hours. Verify carrier tracking.'});
+   if(p.status==='inspection_issue') alerts.push({key:'parcel:'+p.id+':inspection_issue',group_id:g.id,parcel_id:p.id,severity:'urgent',title:'Seller parcel inspection issue',details:g.package_code+' · order '+p.order_id+' needs a human inspection decision.'});
+   if(p.status==='awaiting_seller_dispatch'&&ph>=24) alerts.push({key:'parcel:'+p.id+':dispatch_overdue',group_id:g.id,parcel_id:p.id,severity:'warning',title:'Seller parcel dispatch overdue',details:g.package_code+' · order '+p.order_id+' has awaited seller dispatch for about '+ph+' hours.'});
+   if(p.status==='in_transit_to_hub'&&ph>=48) alerts.push({key:'parcel:'+p.id+':inbound_delay',group_id:g.id,parcel_id:p.id,severity:'warning',title:'Inbound parcel may be delayed',details:g.package_code+' · order '+p.order_id+' has been inbound for about '+ph+' hours. Verify carrier tracking.'});
   }
  }
  $('alertCount').textContent=alerts.length+' alert'+(alerts.length===1?'':'s');
- $('opsAlerts').innerHTML=alerts.length?alerts.map(a=>'<div class="parcel" style="border-left:4px solid '+(a.level==='urgent'?'#b42318':'#b7791f')+'"><b>'+esc(a.title)+'</b><p class="muted">'+esc(a.detail)+'</p><span class="pill '+(a.level==='urgent'?'warn':'')+'">'+a.level.toUpperCase()+' · Human review</span></div>').join(''):'No delivery exceptions detected in the current records.';
+ $('opsAlerts').innerHTML=alerts.length?alerts.map(a=>'<div class="parcel"><b>'+esc(a.title)+'</b><p class="muted">'+esc(a.details)+'</p><span class="pill '+(a.severity==='urgent'?'warn':'')+'">'+a.severity.toUpperCase()+' · Human review</span></div>').join(''):'No new delivery conditions detected in current records.';
+ if(alerts.length){
+  const rows=alerts.map(a=>({alert_key:a.key,group_id:a.group_id,parcel_id:a.parcel_id||null,severity:a.severity,title:a.title,details:a.details,last_seen_at:new Date().toISOString(),updated_at:new Date().toISOString()}));
+  const saved=await sb.from('jm_fulfillment_alerts').upsert(rows,{onConflict:'alert_key',ignoreDuplicates:false});
+  if(saved.error){$('alertInbox').textContent='Could not save alerts: '+saved.error.message;return;}
+ }
+ await loadAlertInbox();
 }
+async function loadAlertInbox(){
+ const [a,e]=await Promise.all([
+  sb.from('jm_fulfillment_alerts').select('id,alert_key,group_id,parcel_id,severity,title,details,status,assigned_employee_id,first_seen_at,last_seen_at').order('updated_at',{ascending:false}).limit(100),
+  sb.from('jm_employees').select('user_id,job_title,department').eq('status','active')
+ ]);
+ if(a.error){$('alertInbox').textContent='Alert inbox unavailable: '+a.error.message;return;}
+ const staff=e.error?[]:(e.data||[]);
+ const rows=a.data||[];
+ $('alertInbox').innerHTML=rows.length?rows.map(x=>'<article class="parcel"><div class="toolbar"><b>'+esc(x.title)+'</b><span class="pill '+(x.severity==='urgent'?'warn':'')+'">'+esc(x.severity)+' · '+esc(x.status)+'</span></div><p class="muted">'+esc(x.details)+'</p><label>Assign to active employee</label><select id="assignee-'+x.id+'"><option value="">Unassigned</option>'+staff.map(s=>'<option value="'+s.user_id+'" '+(x.assigned_employee_id===s.user_id?'selected':'')+'>'+esc(s.job_title)+(s.department?' · '+esc(s.department):'')+'</option>').join('')+'</select><div class="actions"><button class="secondary" onclick="assignAlert(\''+x.id+'\')">Save assignment</button>'+(x.status==='open'?'<button class="secondary" onclick="setAlertStatus(\''+x.id+'\',\'acknowledged\')">Acknowledge</button>':'')+(x.status!=='resolved'?'<button onclick="setAlertStatus(\''+x.id+'\',\'resolved\')">Resolve alert</button>':'')+'</div><p class="muted">Last checked: '+new Date(x.last_seen_at).toLocaleString()+'</p></article>').join(''):'No alerts have been recorded yet.';
+}
+window.assignAlert=async id=>{const assigned=$('assignee-'+id).value||null;const {error}=await sb.from('jm_fulfillment_alerts').update({assigned_employee_id:assigned,updated_at:new Date().toISOString()}).eq('id',id);if(error){notice(error.message,'error');return;}notice('Alert assignment saved.','success');await loadAlertInbox();};
+window.setAlertStatus=async(id,status)=>{const patch={status,updated_at:new Date().toISOString()};if(status==='resolved')patch.resolved_at=new Date().toISOString();const {error}=await sb.from('jm_fulfillment_alerts').update(patch).eq('id',id);if(error){notice(error.message,'error');return;}notice(status==='resolved'?'Alert resolved.':'Alert acknowledged.','success');await loadAlertInbox();};
+$('refreshAlerts').addEventListener('click',loadAlertInbox);
 
 function groupCard(g,parcels){
  const options=['awaiting_inbound','receiving','inspection','ready_to_pack','packed','dispatched','delivered','exception','cancelled'];
