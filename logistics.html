@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173578"><title>Joker Market Logistics</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--blue:#2454e6;--navy:#173578;--ink:#171b2c;--muted:#6b7280;--line:#e7eaf0;--bg:#f4f6fa;--green:#087443;--amber:#9a5b00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px Arial,sans-serif}header{background:var(--navy);color:white;padding:16px}header .inner,main{max-width:1200px;margin:auto}header strong{font-size:20px;letter-spacing:.4px}header small{display:block;color:#dbeafe;margin-top:4px}
+main{padding:18px 14px 50px}.hidden{display:none!important}.muted{color:var(--muted);font-size:13px}.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;margin:0 0 14px;min-width:0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.metric{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}.metric small{color:var(--muted)}.metric b{display:block;font-size:25px;margin-top:8px;overflow-wrap:anywhere}
+button{border:0;border-radius:8px;background:var(--blue);color:white;padding:11px 14px;font-weight:700;cursor:pointer;min-height:42px}button.secondary{background:#eef1f7;color:#202638}button:disabled{opacity:.5}input,select,textarea{width:100%;border:1px solid #d8dce5;border-radius:8px;padding:11px;margin:6px 0 12px;font:inherit;background:#fff}label{font-size:13px;font-weight:700}h1{font-size:26px;margin:4px 0}h2{font-size:18px;margin:0 0 12px}.tabs{display:flex;gap:7px;overflow:auto;margin:10px 0 14px}.tabs button{white-space:nowrap}.tabs button.active{background:#111827}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:700px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:700}.pill{display:inline-block;border-radius:20px;background:#eef1f7;padding:5px 9px;font-size:12px}.pill.good{background:#e6f6ed;color:var(--green)}.pill.warn{background:#fff3d8;color:var(--amber)}.empty{text-align:center;padding:25px;color:var(--muted)}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.form-grid>div{min-width:0}.toolbar{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}.notice{padding:12px;border-radius:9px;background:#eef4ff;color:#23417d;margin:10px 0}.error{background:#fff0ef;color:#a32920}.success{background:#e8f7ed;color:#14633b}.parcel{border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px 0}.parcel h3{font-size:14px;margin:0 0 5px}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{font-size:12px;padding:8px 10px}.right{text-align:right}
+@media(max-width:700px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:1fr}main{padding:13px 10px 40px}.metric b{font-size:21px}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<header><div class="inner"><strong>JOKER MARKET · LOGISTICS</strong><small>Fulfilment operations · First hub: Lokoja, Kogi State</small></div></header>
+<main>
+<section id="login" class="panel" style="max-width:440px;margin:35px auto">
+<h1>Logistics sign in</h1><p class="muted">This workspace is restricted to authorised Joker Market administrators.</p>
+<label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Admin email">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<button id="signIn">Sign in securely</button><p id="loginMsg" class="muted"></p>
+</section>
+<section id="app" class="hidden">
+<div class="toolbar"><div><h1>Fulfilment overview</h1><p class="muted">Receive, inspect, consolidate and dispatch multi-seller orders.</p></div><div class="actions"><button class="secondary" id="refresh">Refresh</button><button class="secondary" id="signOut">Sign out</button></div></div>
+<div id="notice" class="notice hidden"></div>
+<div class="metrics">
+<div class="metric"><small>Active groups</small><b id="mActive">0</b></div><div class="metric"><small>Awaiting parcels</small><b id="mInbound">0</b></div><div class="metric"><small>Ready to dispatch</small><b id="mReady">0</b></div><div class="metric"><small>Recorded subsidy</small><b id="mSubsidy">₦0</b></div>
+</div>
+<div class="tabs"><button class="active" data-tab="groups">Order groups</button><button class="secondary" data-tab="create">Create from paid checkout</button><button class="secondary" data-tab="costs">Delivery costs & subsidy</button></div>
+<section id="tab-groups" class="panel"><div class="toolbar"><h2>Consolidation groups</h2><span class="pill">Lokoja hub</span></div><div id="groupsList" class="empty">Loading fulfilment groups…</div></section>
+<section id="tab-create" class="panel hidden"><h2>Create a consolidation group</h2><p class="muted">Only verified paid checkouts with seller orders can be added. Each seller order becomes a separately tracked inbound parcel.</p><label>Paid checkout</label><select id="checkoutSelect"><option value="">Loading paid checkouts…</option></select><button id="createGroup">Create fulfilment group</button><p id="createMsg" class="muted"></p></section>
+<section id="tab-costs" class="panel hidden"><h2>Record logistics cost or buyer contribution</h2><p class="muted">Use the actual partner quotation. The subsidy is the portion Joker Market chooses to cover, not an assumed flat amount.</p>
+<div class="form-grid"><div><label>Fulfilment group</label><select id="costGroup"></select></div><div><label>Cost type</label><select id="costType"><option value="seller_to_hub">Seller to Lokoja hub</option><option value="receiving">Receiving</option><option value="inspection">Inspection</option><option value="storage">Storage</option><option value="packaging">Joker Market packaging</option><option value="hub_to_buyer">Hub to buyer</option><option value="return">Return</option><option value="other">Other</option><option value="buyer_charge">Buyer delivery contribution</option><option value="joker_subsidy">Joker Market subsidy</option></select></div><div><label>Amount (₦)</label><input id="costAmount" type="number" min="0" step="0.01" placeholder="0.00"></div><div><label>Payment status</label><select id="costPaid"><option value="recorded">Recorded only</option><option value="pending">Pending payment</option><option value="paid">Paid</option><option value="waived">Waived</option></select></div></div>
+<label>Reference / note</label><input id="costNote" placeholder="Partner invoice, receipt reference or note"><button id="saveCost">Save cost record</button><p id="costMsg" class="muted"></p><hr><div id="costList" class="muted">Select a group to view its cost records.</div></section>
+</section>
+</main>
+<script>
+const SUPABASE_URL='https://baltrslbppelnbqatrhf.supabase.co';
+const SUPABASE_KEY='sb_publishable_71eJDX8BRV3ymfsdDaminQ_NKxCrPaI';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const money=n=>'₦'+Number(n||0).toLocaleString('en-NG',{maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let groups=[];
+function notice(msg,type=''){ $('notice').textContent=msg;$('notice').className='notice '+type; }
+function showTab(name){document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.classList.toggle('secondary',b.dataset.tab!==name)});['groups','create','costs'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==name));}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+async function requireAdmin(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){$('login').classList.remove('hidden');$('app').classList.add('hidden');return false;}
+ const {data:role,error}=await sb.from('user_roles').select('role').eq('user_id',session.user.id).maybeSingle();
+ if(error||role?.role!=='admin'){await sb.auth.signOut();$('loginMsg').textContent='This account does not have the Joker Market admin role.';$('login').classList.remove('hidden');$('app').classList.add('hidden');return false;}
+ $('login').classList.add('hidden');$('app').classList.remove('hidden');await loadAll();return true;
+}
+$('signIn').onclick=async()=>{ $('loginMsg').textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){$('loginMsg').textContent=error.message;return;}await requireAdmin();};
+$('signOut').onclick=async()=>{await sb.auth.signOut();location.reload();};
+$('refresh').onclick=loadAll;
+async function loadAll(){
+ notice('Loading logistics records…');
+ const {data,error}=await sb.from('jm_fulfillment_groups').select('*').order('created_at',{ascending:false});
+ if(error){notice('Could not load logistics records: '+error.message,'error');return;}
+ groups=data||[];
+ const ids=groups.map(g=>g.id);
+ let parcels=[];
+ if(ids.length){const p=await sb.from('jm_fulfillment_parcels').select('*').in('group_id',ids).order('created_at');if(p.error){notice('Groups loaded, but parcel details failed: '+p.error.message,'error');return;}parcels=p.data||[];}
+ const parcelMap={};parcels.forEach(p=>(parcelMap[p.group_id]??=[]).push(p));
+ $('mActive').textContent=groups.filter(g=>!['delivered','cancelled'].includes(g.status)).length;
+ $('mInbound').textContent=parcels.filter(p=>['awaiting_seller_dispatch','in_transit_to_hub'].includes(p.status)).length;
+ $('mReady').textContent=groups.filter(g=>['ready_to_pack','packed'].includes(g.status)).length;
+ $('mSubsidy').textContent=money(groups.reduce((a,g)=>a+Number(g.joker_subsidy||0),0));
+ $('groupsList').innerHTML=groups.length?groups.map(g=>groupCard(g,parcelMap[g.id]||[])).join(''):'<div class="empty">No fulfilment groups yet. Create one from a verified paid checkout when ready.</div>';
+ $('costGroup').innerHTML=groups.map(g=>'<option value="'+g.id+'">'+esc(g.package_code)+' · '+esc(g.status)+'</option>').join('')||'<option value="">No groups</option>';
+ await loadPaidCheckouts();
+ if(groups.length)await loadCosts();
+ notice('Logistics records are up to date. Movnn is not connected yet.','success');
+}
+function groupCard(g,parcels){
+ const options=['awaiting_inbound','receiving','inspection','ready_to_pack','packed','dispatched','delivered','exception','cancelled'];
+ return '<article class="panel" style="margin:10px 0"><div class="toolbar"><div><b>'+esc(g.package_code)+'</b><div class="muted">Lokoja hub · '+new Date(g.created_at).toLocaleString()+'</div></div><span class="pill '+(['delivered'].includes(g.status)?'good':['exception'].includes(g.status)?'warn':'')+'">'+esc(g.status.replaceAll('_',' '))+'</span></div><p class="muted">Checkout: '+esc(g.checkout_id)+' · Partner: '+esc(g.partner_name||'Not assigned')+'</p><div class="row"><div><label>Update group status</label><select id="st-'+g.id+'">'+options.map(s=>'<option '+(g.status===s?'selected':'')+' value="'+s+'">'+s.replaceAll('_',' ')+'</option>').join('')+'</select></div><div><label>Outbound tracking number</label><input id="trk-'+g.id+'" value="'+esc(g.outbound_tracking_number||'')+'" placeholder="Enter after dispatch"></div></div><div class="actions"><button onclick="updateGroup(\''+g.id+'\')">Save group</button><button class="secondary" onclick="toggleParcels(\''+g.id+'\')">View '+parcels.length+' seller parcels</button></div><div id="parcels-'+g.id+'" class="hidden">'+(parcels.length?parcels.map(p=>parcelCard(p)).join(''):'<p class="muted">No parcels linked.</p>')+'</div></article>';
+}
+function parcelCard(p){
+ const states=['awaiting_seller_dispatch','in_transit_to_hub','received','inspection_passed','inspection_issue','packed_into_group','returned_to_seller'];
+ return '<div class="parcel"><h3>Seller parcel · '+esc(p.origin_state||'Origin not supplied')+'</h3><div class="muted">Order '+esc(p.order_id)+' · Seller '+esc(p.seller_id)+'</div><div class="form-grid"><div><label>Inbound tracking</label><input id="pin-'+p.id+'" value="'+esc(p.inbound_tracking_number||'')+'" placeholder="Seller-to-hub tracking"></div><div><label>Parcel status</label><select id="pst-'+p.id+'">'+states.map(s=>'<option '+(p.status===s?'selected':'')+' value="'+s+'">'+s.replaceAll('_',' ')+'</option>').join('')+'</select></div><div><label>Quantity received</label><input id="qty-'+p.id+'" type="number" min="0" value="'+Number(p.received_quantity||0)+'"></div><div><label>Inspection note</label><input id="note-'+p.id+'" value="'+esc(p.inspection_note||'')+'" placeholder="Condition / mismatch / damage"></div></div><button class="secondary" onclick="updateParcel(\''+p.id+'\')">Save parcel</button></div>';
+}
+window.toggleParcels=id=>$('parcels-'+id).classList.toggle('hidden');
+window.updateGroup=async id=>{const status=$('st-'+id).value;const tracking=$('trk-'+id).value.trim();const {error}=await sb.from('jm_fulfillment_groups').update({status,outbound_tracking_number:tracking||null,updated_at:new Date().toISOString()}).eq('id',id);if(error){notice(error.message,'error');return;}notice('Fulfilment group updated.','success');await loadAll();};
+window.updateParcel=async id=>{const payload={inbound_tracking_number:$('pin-'+id).value.trim()||null,status:$('pst-'+id).value,received_quantity:Number($('qty-'+id).value||0),inspection_note:$('note-'+id).value.trim()||null,updated_at:new Date().toISOString()};if(['received','inspection_passed','inspection_issue','packed_into_group'].includes(payload.status))payload.received_at=new Date().toISOString();const {error}=await sb.from('jm_fulfillment_parcels').update(payload).eq('id',id);if(error){notice(error.message,'error');return;}notice('Seller parcel updated.','success');await loadAll();};
+async function loadPaidCheckouts(){
+ const {data,error}=await sb.from('marketplace_checkouts').select('id,buyer_email,total_amount,payment_status,created_at').in('payment_status',['paid','success','successful']).order('created_at',{ascending:false}).limit(100);
+ if(error){$('checkoutSelect').innerHTML='<option value="">Could not load paid checkouts</option>';return;}
+ const existing=new Set(groups.map(g=>g.checkout_id));
+ const list=(data||[]).filter(c=>!existing.has(c.id));
+ $('checkoutSelect').innerHTML='<option value="">Choose a paid checkout</option>'+list.map(c=>'<option value="'+c.id+'">'+esc(c.id)+' · '+money(c.total_amount)+' · '+esc(c.buyer_email||'buyer')+'</option>').join('');
+}
+$('createGroup').onclick=async()=>{const id=$('checkoutSelect').value;if(!id){$('createMsg').textContent='Choose a paid checkout first.';return;}$('createGroup').disabled=true;$('createMsg').textContent='Creating seller parcel records…';const {data,error}=await sb.rpc('jm_admin_create_fulfillment_group',{p_checkout_id:id});$('createGroup').disabled=false;if(error){$('createMsg').textContent=error.message;return;}$('createMsg').textContent='Created fulfilment group '+data;await loadAll();showTab('groups');};
+$('saveCost').onclick=async()=>{const group=$('costGroup').value,amount=Number($('costAmount').value);if(!group||!Number.isFinite(amount)||amount<0){$('costMsg').textContent='Choose a group and enter a valid amount.';return;}const type=$('costType').value;if(type==='joker_subsidy'){const g=groups.find(x=>x.id===group);if(amount>Number(g.actual_logistics_cost||0)){ $('costMsg').textContent='Subsidy cannot exceed the actual logistics cost. Record actual cost first.';return;}}
+ const {error}=await sb.from('jm_logistics_cost_entries').insert({group_id:group,cost_type:type,amount,paid_status:$('costPaid').value,note:$('costNote').value.trim()||null});if(error){$('costMsg').textContent=error.message;return;}
+ const g=groups.find(x=>x.id===group);let patch={updated_at:new Date().toISOString()};if(type==='joker_subsidy')patch.joker_subsidy=Number(g.joker_subsidy||0)+amount;if(type!=='buyer_charge'&&type!=='joker_subsidy')patch.actual_logistics_cost=Number(g.actual_logistics_cost||0)+amount;if(type==='buyer_charge')patch.buyer_delivery_charge=Number(g.buyer_delivery_charge||0)+amount;
+ const upd=await sb.from('jm_fulfillment_groups').update(patch).eq('id',group);if(upd.error){$('costMsg').textContent='Cost saved, but group totals did not update: '+upd.error.message;return;} $('costMsg').textContent='Cost record saved.';$('costAmount').value='';$('costNote').value='';await loadAll();};
+async function loadCosts(){const id=$('costGroup').value;if(!id){$('costList').textContent='No group selected.';return;}const {data,error}=await sb.from('jm_logistics_cost_entries').select('*').eq('group_id',id).order('created_at',{ascending:false});if(error){$('costList').textContent=error.message;return;}$('costList').innerHTML=(data||[]).length?'<div class="table-wrap"><table><thead><tr><th>Type</th><th>Amount</th><th>Status</th><th>Note</th></tr></thead><tbody>'+(data||[]).map(x=>'<tr><td>'+esc(x.cost_type.replaceAll('_',' '))+'</td><td>'+money(x.amount)+'</td><td>'+esc(x.paid_status)+'</td><td>'+esc(x.note||'—')+'</td></tr>').join('')+'</tbody></table></div>':'No cost records yet.';}
+$('costGroup').addEventListener('change',loadCosts);
+sb.auth.onAuthStateChange((_event,session)=>{if(!session){$('app').classList.add('hidden');$('login').classList.remove('hidden');}});
+requireAdmin();
+</script>
+</body></html>
