@@ -1130,9 +1130,15 @@ async function shareProduct(id) {
   }
 }
 
-function canTestCheckout() { return el("checkoutEmail")?.value.trim().toLowerCase() === "chukuwemmanuel524@gmail.com" && cart.length === 1 && cart[0].name === "Joker Market Test Product"; }
+function canTestCheckout() {
+  const emailOK = el("checkoutEmail")?.value.trim().toLowerCase() === "chukuwemmanuel524@gmail.com";
+  const onlyTestProduct = cart.length === 1 && cart[0].name === "Joker Market Test Product";
+  const subtotal = cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0);
+  const modeOK = jmCheckoutType === "small_order" || subtotal >= 18000;
+  return emailOK && onlyTestProduct && modeOK;
+}
 function renderCart() {
- const testButton=el("testCheckoutButton"); if(testButton){testButton.disabled=!canTestCheckout();testButton.textContent=canTestCheckout()?"Test Checkout (no real money)":"Checkout coming soon";}
+ const testButton=el("testCheckoutButton"); if(testButton){testButton.disabled=!canTestCheckout();testButton.textContent=canTestCheckout()?"Run Paystack test checkout (no real money)":"Live checkout paused · test product only";}
   el("buyerAdminSandbox")?.classList.toggle("hidden",!adminAccess);
   if (!el("cartList")) return;
   const productSubtotal=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0);
@@ -1141,7 +1147,7 @@ function renderCart() {
   const smallBox=el("jmSmallOrderBox");if(smallBox)smallBox.classList.toggle("hidden",!cart.length||productSubtotal>=18000);
   const smallButton=el("jmSmallOrderButton");if(smallButton)smallButton.disabled=!cart.length;
   el("jmCheckoutSubtotal").textContent="Product subtotal: "+naira(productSubtotal);
-  const typeNotice=el("jmCheckoutTypeNotice");if(typeNotice)typeNotice.textContent=jmCheckoutType==="small_order"?"Small-order checkout selected. Your product subtotal is below ₦18,000. Any delivery charge will be shown before payment. Real payments remain paused during preview.":"Standard checkout selected. Product subtotal must be at least ₦18,000. Delivery fees do not count. Real payments remain paused during preview.";
+  const typeNotice=el("jmCheckoutTypeNotice");if(typeNotice)typeNotice.textContent=jmCheckoutType==="small_order"?"SMALL-ORDER CHECKOUT selected. This option allows product totals below ₦18,000. Delivery fees are separate and currently not calculated. Live payments remain paused; only the approved test product can use Paystack test mode.":"STANDARD CHECKOUT selected. Product subtotal must be at least ₦18,000 before coupon and delivery. Delivery fees do not count. Live payments remain paused; only the approved test product can use Paystack test mode.";
   if (!cart.length) {
     el("cartList").innerHTML = "<p>Your cart is empty.</p>";
     el("deliveryFields").classList.add("hidden");
@@ -1173,11 +1179,16 @@ async function demoPay(product) {
  try { const {data,error}=await db.functions.invoke("joker-test-checkout",{body:{product}}); if(error){let detail;try{detail=await error.context.json()}catch{}throw Error(detail?.error||error.message);} const url=new URL(data.payment_url);if(url.protocol!=="https:"||url.hostname!=="checkout.paystack.com")throw Error("Invalid checkout URL");location.assign(url.href); }catch(e){notice.textContent=e.message;}
 }
 async function placeOrder() {
-  if (!canTestCheckout()) {
-    showMessage("cartNotice", "Payments are paused during the preview.");
+  if (!cart.length) return;
+  const productSubtotal=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0);
+  if (jmCheckoutType === "standard" && productSubtotal < 18000) {
+    showMessage("cartNotice", "Your product subtotal must reach ₦18,000 for standard checkout. Choose small-order checkout to continue.", "error");
     return;
   }
-  if (!cart.length) return;
+  if (!canTestCheckout()) {
+    showMessage("cartNotice", "Live payments are paused. Only the approved test product and test account can use Paystack test mode.", "error");
+    return;
+  }
   const email = el("checkoutEmail").value.trim().toLowerCase();
   const address = el("deliveryAddress").value.trim();
   const phone = el("deliveryPhone").value.trim();
