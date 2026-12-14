@@ -27,7 +27,7 @@ button{border:0;border-radius:8px;background:var(--blue);color:white;padding:11p
 <div class="metrics">
 <div class="metric"><small>Active groups</small><b id="mActive">0</b></div><div class="metric"><small>Awaiting parcels</small><b id="mInbound">0</b></div><div class="metric"><small>Ready to dispatch</small><b id="mReady">0</b></div><div class="metric"><small>Recorded subsidy</small><b id="mSubsidy">₦0</b></div>
 </div>
-<div class="tabs"><button class="active" data-tab="groups">Order groups</button><button class="secondary" data-tab="create">Create from paid checkout</button><button class="secondary" data-tab="costs">Delivery costs & subsidy</button><button class="secondary" data-tab="wallet">Partner wallet & auto-pay</button></div>
+<section class="panel"><div class="toolbar"><div><h2>Joker Market operations watch</h2><p class="muted">Automatic checks for delivery issues. These are rule-based alerts, not AI decisions or partner tracking updates.</p></div><span class="pill" id="alertCount">0 alerts</span></div><div id="opsAlerts" class="empty">Checking fulfilment records…</div></section>\n<div class="tabs"><button class="active" data-tab="groups">Order groups</button><button class="secondary" data-tab="create">Create from paid checkout</button><button class="secondary" data-tab="costs">Delivery costs & subsidy</button><button class="secondary" data-tab="wallet">Partner wallet & auto-pay</button></div>
 <section id="tab-groups" class="panel"><div class="toolbar"><h2>Consolidation groups</h2><span class="pill">Lokoja hub</span></div><div id="groupsList" class="empty">Loading fulfilment groups…</div></section>
 <section id="tab-create" class="panel hidden"><h2>Create a consolidation group</h2><p class="muted">Only verified paid checkouts with seller orders can be added. Each seller order becomes a separately tracked inbound parcel.</p><label>Paid checkout</label><select id="checkoutSelect"><option value="">Loading paid checkouts…</option></select><button id="createGroup">Create fulfilment group</button><p id="createMsg" class="muted"></p></section>
 <section id="tab-costs" class="panel hidden"><h2>Record logistics cost or buyer contribution</h2><p class="muted">Use the actual partner quotation. The subsidy is the portion Joker Market chooses to cover, not an assumed flat amount.</p>
@@ -79,7 +79,7 @@ async function loadAll(){
  $('mActive').textContent=groups.filter(g=>!['delivered','cancelled'].includes(g.status)).length;
  $('mInbound').textContent=parcels.filter(p=>['awaiting_seller_dispatch','in_transit_to_hub'].includes(p.status)).length;
  $('mReady').textContent=groups.filter(g=>['ready_to_pack','packed'].includes(g.status)).length;
- $('mSubsidy').textContent=money(groups.reduce((a,g)=>a+Number(g.joker_subsidy||0),0));
+ $('mSubsidy').textContent=money(groups.reduce((a,g)=>a+Number(g.joker_subsidy||0),0));\n renderOpsAlerts(groups,parcels);
  $('groupsList').innerHTML=groups.length?groups.map(g=>groupCard(g,parcelMap[g.id]||[])).join(''):'<div class="empty">No fulfilment groups yet. Create one from a verified paid checkout when ready.</div>';
  $('costGroup').innerHTML=groups.map(g=>'<option value="'+g.id+'">'+esc(g.package_code)+' · '+esc(g.status)+'</option>').join('')||'<option value="">No groups</option>';
  await loadPaidCheckouts();
@@ -87,7 +87,25 @@ async function loadAll(){
  await loadWallet();
  notice('Logistics records are up to date. Movnn is not connected yet.','success');
 }
-function groupCard(g,parcels){
+function renderOpsAlerts(groups,parcels){
+ const now=Date.now(), alerts=[];
+ const ageHours=t=>Math.floor((now-new Date(t).getTime())/3600000);
+ for(const g of groups){
+  const h=ageHours(g.created_at), ps=parcels.filter(p=>p.group_id===g.id);
+  if(g.status==='exception') alerts.push({level:'urgent',title:'Fulfilment exception needs review',detail:g.package_code+' is marked exception. Review the admin note and contact the responsible party.'});
+  if(g.status==='dispatched'&&!g.outbound_tracking_number) alerts.push({level:'urgent',title:'Dispatched group has no tracking number',detail:g.package_code+' is marked dispatched but has no outbound tracking reference.'});
+  if(['awaiting_inbound','receiving'].includes(g.status)&&h>=48) alerts.push({level:'warning',title:'Group waiting at hub for over 48 hours',detail:g.package_code+' has been in '+g.status.replaceAll('_',' ')+' workflow for about '+h+' hours.'});
+  for(const p of ps){
+   const ph=ageHours(p.created_at);
+   if(p.status==='inspection_issue') alerts.push({level:'urgent',title:'Seller parcel inspection issue',detail:g.package_code+' · order '+p.order_id+' needs a human inspection decision.'});
+   if(p.status==='awaiting_seller_dispatch'&&ph>=24) alerts.push({level:'warning',title:'Seller parcel dispatch overdue',detail:g.package_code+' · order '+p.order_id+' has awaited seller dispatch for about '+ph+' hours.'});
+   if(p.status==='in_transit_to_hub'&&ph>=48) alerts.push({level:'warning',title:'Inbound parcel may be delayed',detail:g.package_code+' · order '+p.order_id+' has been inbound for about '+ph+' hours. Verify carrier tracking.'});
+  }
+ }
+ $('alertCount').textContent=alerts.length+' alert'+(alerts.length===1?'':'s');
+ $('opsAlerts').innerHTML=alerts.length?alerts.map(a=>'<div class="parcel" style="border-left:4px solid '+(a.level==='urgent'?'#b42318':'#b7791f')+'"><b>'+esc(a.title)+'</b><p class="muted">'+esc(a.detail)+'</p><span class="pill '+(a.level==='urgent'?'warn':'')+'">'+a.level.toUpperCase()+' · Human review</span></div>').join(''):'No delivery exceptions detected in the current records.';
+}
+\nfunction groupCard(g,parcels){
  const options=['awaiting_inbound','receiving','inspection','ready_to_pack','packed','dispatched','delivered','exception','cancelled'];
  return '<article class="panel" style="margin:10px 0"><div class="toolbar"><div><b>'+esc(g.package_code)+'</b><div class="muted">Lokoja hub · '+new Date(g.created_at).toLocaleString()+'</div></div><span class="pill '+(['delivered'].includes(g.status)?'good':['exception'].includes(g.status)?'warn':'')+'">'+esc(g.status.replaceAll('_',' '))+'</span></div><p class="muted">Checkout: '+esc(g.checkout_id)+' · Partner: '+esc(g.partner_name||'Not assigned')+'</p><div class="row"><div><label>Update group status</label><select id="st-'+g.id+'">'+options.map(s=>'<option '+(g.status===s?'selected':'')+' value="'+s+'">'+s.replaceAll('_',' ')+'</option>').join('')+'</select></div><div><label>Outbound tracking number</label><input id="trk-'+g.id+'" value="'+esc(g.outbound_tracking_number||'')+'" placeholder="Enter after dispatch"></div></div><div class="actions"><button onclick="updateGroup(\''+g.id+'\')">Save group</button><button class="secondary" onclick="toggleParcels(\''+g.id+'\')">View '+parcels.length+' seller parcels</button></div><div id="parcels-'+g.id+'" class="hidden">'+(parcels.length?parcels.map(p=>parcelCard(p)).join(''):'<p class="muted">No parcels linked.</p>')+'</div></article>';
 }
