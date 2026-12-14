@@ -460,7 +460,13 @@ body:has(.buyer-bottom:not([hidden])){padding-bottom:76px}
   <section id="cart" data-checkout="preview">
     <div class="panel">
       <h2>Your cart</h2><div id="cartList"></div><h3 id="cartTotal">Total: ₦0</h3>
-      <p class="small">Delivery options and fees will be shown before checkout is enabled.</p><button id="jmProceedCheckout" type="button" onclick="showPage('checkout')">Proceed to checkout</button>
+      <p class="small">Standard checkout unlocks at ₦18,000 in products. Delivery fees do not count.</p>
+      <button id="jmProceedCheckout" type="button" onclick="jmStartStandardCheckout()">Standard checkout · ₦18,000 minimum</button>
+      <div id="jmSmallOrderBox" class="panel" style="margin-top:14px;border:1px solid #e7a34b;border-radius:14px;padding:16px;background:#fffaf2">
+        <h3 style="margin:0 0 6px">Want to buy a smaller order?</h3>
+        <p class="small" style="margin:0 0 12px">You can still buy below ₦18,000 using our small-order checkout. Delivery charges, if applicable, will be shown before payment.</p>
+        <button id="jmSmallOrderButton" type="button" onclick="jmStartSmallOrderCheckout()" style="background:#e58a2b;color:#fff;border:0;border-radius:10px;padding:12px 18px">Continue with small order</button>
+      </div>
       <div class="panel hidden" id="buyerAdminSandbox"><h3>Admin payment sandbox</h3><p>Demo only — no real orders or money. Admin sign-in required.</p><button type="button" onclick="demoPay('mens')">Test men's sneakers — ₦25,000</button><button type="button" onclick="demoPay('womens')">Test women's sneakers — ₦22,000</button><p id="demoPayNotice"></p></div>
 
       <p class="small">Preview mode — payments and real orders are not active yet.</p>
@@ -472,7 +478,7 @@ body:has(.buyer-bottom:not([hidden])){padding-bottom:76px}
         <label for="deliveryPhone">Delivery contact phone</label><input id="deliveryPhone" type="tel" placeholder="Phone number">
         <button id="testCheckoutButton" type="button" disabled onclick="placeOrder()">Checkout coming soon</button>
       </div>
-<h3 id="jmCheckoutSubtotal"></h3><p>Delivery fee not configured. Real payments remain paused.</p><div id="cartNotice" role="status"></div></div></section>
+<h3 id="jmCheckoutSubtotal"></h3><p id="jmCheckoutTypeNotice">Delivery fees, if applicable, will be shown before payment. Real payments remain paused during preview.</p><div id="cartNotice" role="status"></div></div></section>
 
   <section id="account">
     <div class="panel buyer-account-head"><h2>My account</h2><div id="accountDetails">Sign in to view your account.</div><button id="jmAccountSignIn" type="button" onclick="showPage('auth')">SIGN IN / REGISTER</button><div class="jm-account-shortcuts"><button type="button" onclick="jmAccountAction('orders',this)"><span aria-hidden="true">▤</span>Your orders</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▱</span>Coupons & offers</button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▰</span>Credit balance</button></div><div class="jm-account-list"><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">☆</span><b>Your reviews</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">▣</span><b>Followed stores</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">◷</span><b>Browsing history</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('pending',this)"><span aria-hidden="true">♡</span><b>Wishlist</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('address',this)"><span aria-hidden="true">⌖</span><b>Delivery addresses</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('invite',this)"><span aria-hidden="true">♧</span><b>Invite and earn</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('support',this)"><span aria-hidden="true">☏</span><b>Customer support</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('ai',this)"><span aria-hidden="true">✦</span><b>Joker Market AI</b><span aria-hidden="true">›</span></button><button type="button" onclick="jmAccountAction('settings',this)"><span aria-hidden="true">⚙</span><b>Settings</b><span aria-hidden="true">›</span></button></div><p id="jmAccountNotice" role="status"></p></div>
@@ -747,6 +753,9 @@ function spinJokerWheel() {
 let currentUser = null;
 let productRows = [];
 let cart = [];
+let jmCheckoutType = "standard";
+function jmStartStandardCheckout(){jmCheckoutType="standard";showPage("checkout");renderCart();}
+function jmStartSmallOrderCheckout(){jmCheckoutType="small_order";showPage("checkout");renderCart();}
 let adminAccess = false;
 let sellerAccess = false;
 let authMode = "login";
@@ -1126,8 +1135,13 @@ function renderCart() {
  const testButton=el("testCheckoutButton"); if(testButton){testButton.disabled=!canTestCheckout();testButton.textContent=canTestCheckout()?"Test Checkout (no real money)":"Checkout coming soon";}
   el("buyerAdminSandbox")?.classList.toggle("hidden",!adminAccess);
   if (!el("cartList")) return;
-  el("jmProceedCheckout").disabled=!cart.length;
-  el("jmCheckoutSubtotal").textContent="Product subtotal: "+naira(cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0));
+  const productSubtotal=cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0);
+  const standardButton=el("jmProceedCheckout");
+  if(standardButton){standardButton.disabled=!cart.length||productSubtotal<18000;standardButton.textContent=productSubtotal>=18000?"Proceed to standard checkout":"Standard checkout unlocks at ₦18,000";}
+  const smallBox=el("jmSmallOrderBox");if(smallBox)smallBox.classList.toggle("hidden",!cart.length||productSubtotal>=18000);
+  const smallButton=el("jmSmallOrderButton");if(smallButton)smallButton.disabled=!cart.length;
+  el("jmCheckoutSubtotal").textContent="Product subtotal: "+naira(productSubtotal);
+  const typeNotice=el("jmCheckoutTypeNotice");if(typeNotice)typeNotice.textContent=jmCheckoutType==="small_order"?"Small-order checkout selected. Your product subtotal is below ₦18,000. Any delivery charge will be shown before payment. Real payments remain paused during preview.":"Standard checkout selected. Product subtotal must be at least ₦18,000. Delivery fees do not count. Real payments remain paused during preview.";
   if (!cart.length) {
     el("cartList").innerHTML = "<p>Your cart is empty.</p>";
     el("deliveryFields").classList.add("hidden");
@@ -1186,6 +1200,7 @@ async function placeOrder() {
       body: {
         buyer_email: email,
         items: cart.map(item => ({ product_id: item.id, quantity: item.quantity })),
+        checkout_type: jmCheckoutType,
         delivery_address: address,
         delivery_phone: phone
       }
