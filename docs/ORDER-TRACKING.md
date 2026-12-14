@@ -45,4 +45,4 @@ Buyer delivery confirmation remains a separate buyer-only action. The 72-hour se
 - Never treat a test payment (`test_paid`) as real money or enable real seller withdrawals from it.
 - Do not mark an order delivered merely because a seller enters a tracking number.
 - Paystack verification must remain server-side and must validate the provider reference, amount, and currency before a real order becomes paid.
-- The app UI still needs to call the new RPC and display the timeline in buyer and seller order views. This database migration does not claim that the frontend integration is complete.
+- The storefront now adds an **Add / update tracking** action to eligible paid seller orders and calls the new RPC. The buyer's **Track order** dialog reads the new event timeline and falls back to the legacy order-status history for older orders. The frontend still needs a live signed-in seller/buyer walkthrough before this feature can be called fully acceptance-tested.
