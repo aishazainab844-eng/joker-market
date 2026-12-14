@@ -27,12 +27,23 @@ button{border:0;border-radius:8px;background:var(--blue);color:white;padding:11p
 <div class="metrics">
 <div class="metric"><small>Active groups</small><b id="mActive">0</b></div><div class="metric"><small>Awaiting parcels</small><b id="mInbound">0</b></div><div class="metric"><small>Ready to dispatch</small><b id="mReady">0</b></div><div class="metric"><small>Recorded subsidy</small><b id="mSubsidy">₦0</b></div>
 </div>
-<div class="tabs"><button class="active" data-tab="groups">Order groups</button><button class="secondary" data-tab="create">Create from paid checkout</button><button class="secondary" data-tab="costs">Delivery costs & subsidy</button></div>
+<div class="tabs"><button class="active" data-tab="groups">Order groups</button><button class="secondary" data-tab="create">Create from paid checkout</button><button class="secondary" data-tab="costs">Delivery costs & subsidy</button><button class="secondary" data-tab="wallet">Partner wallet & auto-pay</button></div>
 <section id="tab-groups" class="panel"><div class="toolbar"><h2>Consolidation groups</h2><span class="pill">Lokoja hub</span></div><div id="groupsList" class="empty">Loading fulfilment groups…</div></section>
 <section id="tab-create" class="panel hidden"><h2>Create a consolidation group</h2><p class="muted">Only verified paid checkouts with seller orders can be added. Each seller order becomes a separately tracked inbound parcel.</p><label>Paid checkout</label><select id="checkoutSelect"><option value="">Loading paid checkouts…</option></select><button id="createGroup">Create fulfilment group</button><p id="createMsg" class="muted"></p></section>
 <section id="tab-costs" class="panel hidden"><h2>Record logistics cost or buyer contribution</h2><p class="muted">Use the actual partner quotation. The subsidy is the portion Joker Market chooses to cover, not an assumed flat amount.</p>
 <div class="form-grid"><div><label>Fulfilment group</label><select id="costGroup"></select></div><div><label>Cost type</label><select id="costType"><option value="seller_to_hub">Seller to Lokoja hub</option><option value="receiving">Receiving</option><option value="inspection">Inspection</option><option value="storage">Storage</option><option value="packaging">Joker Market packaging</option><option value="hub_to_buyer">Hub to buyer</option><option value="return">Return</option><option value="other">Other</option><option value="buyer_charge">Buyer delivery contribution</option><option value="joker_subsidy">Joker Market subsidy</option></select></div><div><label>Amount (₦)</label><input id="costAmount" type="number" min="0" step="0.01" placeholder="0.00"></div><div><label>Payment status</label><select id="costPaid"><option value="recorded">Recorded only</option><option value="pending">Pending payment</option><option value="paid">Paid</option><option value="waived">Waived</option></select></div></div>
 <label>Reference / note</label><input id="costNote" placeholder="Partner invoice, receipt reference or note"><button id="saveCost">Save cost record</button><p id="costMsg" class="muted"></p><hr><div id="costList" class="muted">Select a group to view its cost records.</div></section>
+<section id="tab-wallet" class="panel hidden">
+<h2>Delivery partner wallet & automatic payments</h2>
+<div class="notice">Connection status: <b id="partnerConnection">Not connected</b>. No real payment will be sent until the partner API is officially connected and verified.</div>
+<div class="form-grid"><div><label>Logistics partner</label><input id="partnerName" value="Movnn" readonly></div><div><label>Partner wallet balance</label><input id="partnerBalance" value="Not synced — API connection required" readonly></div><div><label>Low-balance alert (₦)</label><input id="walletLowAlert" type="number" min="0" step="100" value="10000"></div><div><label>Maximum automatic payment per delivery (₦)</label><input id="walletMaxAuto" type="number" min="0" step="100" value="0"></div></div>
+<p class="muted">Automatic payments remain OFF until the partner confirms API access, wallet ownership, payment verification and refund handling.</p>
+<label><input id="walletAutoEnabled" type="checkbox" disabled style="width:auto;margin-right:8px">Enable automatic payments (locked until verified partner connection)</label><br>
+<button id="saveWalletSettings">Save wallet limits</button> <span id="walletSettingsMsg" class="muted"></span><hr>
+<h2>Create a delivery payment request</h2><p class="muted">Enter a real partner quote. This records a request only; it does not debit a wallet.</p>
+<div class="form-grid"><div><label>Fulfilment group</label><select id="walletJobGroup"></select></div><div><label>Quoted delivery amount (₦)</label><input id="walletQuoteAmount" type="number" min="1" step="0.01" placeholder="Actual partner quote"></div><div><label>Partner quote / invoice reference</label><input id="walletQuoteRef" placeholder="Reference supplied by partner"></div></div>
+<button id="createWalletJob">Record payment request</button> <span id="walletJobMsg" class="muted"></span><hr><h2>Delivery payment history</h2><div id="walletJobs" class="muted">Loading payment requests…</div>
+</section>
 </section>
 </main>
 <script>
@@ -44,7 +55,7 @@ const money=n=>'₦'+Number(n||0).toLocaleString('en-NG',{maximumFractionDigits:
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let groups=[];
 function notice(msg,type=''){ $('notice').textContent=msg;$('notice').className='notice '+type; }
-function showTab(name){document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.classList.toggle('secondary',b.dataset.tab!==name)});['groups','create','costs'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==name));}
+function showTab(name){document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.classList.toggle('secondary',b.dataset.tab!==name)});['groups','create','costs','wallet'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==name));}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 async function requireAdmin(){
  const {data:{session}}=await sb.auth.getSession();
@@ -73,6 +84,7 @@ async function loadAll(){
  $('costGroup').innerHTML=groups.map(g=>'<option value="'+g.id+'">'+esc(g.package_code)+' · '+esc(g.status)+'</option>').join('')||'<option value="">No groups</option>';
  await loadPaidCheckouts();
  if(groups.length)await loadCosts();
+ await loadWallet();
  notice('Logistics records are up to date. Movnn is not connected yet.','success');
 }
 function groupCard(g,parcels){
@@ -98,6 +110,36 @@ $('saveCost').onclick=async()=>{const group=$('costGroup').value,amount=Number($
  const {error}=await sb.from('jm_logistics_cost_entries').insert({group_id:group,cost_type:type,amount,paid_status:$('costPaid').value,note:$('costNote').value.trim()||null});if(error){$('costMsg').textContent=error.message;return;}
  const g=groups.find(x=>x.id===group);let patch={updated_at:new Date().toISOString()};if(type==='joker_subsidy')patch.joker_subsidy=Number(g.joker_subsidy||0)+amount;if(type!=='buyer_charge'&&type!=='joker_subsidy')patch.actual_logistics_cost=Number(g.actual_logistics_cost||0)+amount;if(type==='buyer_charge')patch.buyer_delivery_charge=Number(g.buyer_delivery_charge||0)+amount;
  const upd=await sb.from('jm_fulfillment_groups').update(patch).eq('id',group);if(upd.error){$('costMsg').textContent='Cost saved, but group totals did not update: '+upd.error.message;return;} $('costMsg').textContent='Cost record saved.';$('costAmount').value='';$('costNote').value='';await loadAll();};
+
+async function loadWallet(){
+ const s=await sb.from('jm_delivery_partner_settings').select('*').limit(1).maybeSingle();
+ if(s.error){$('walletSettingsMsg').textContent='Wallet settings unavailable: '+s.error.message;return;}
+ const cfg=s.data;
+ if(cfg){$('partnerName').value=cfg.partner_name||'Movnn';$('partnerConnection').textContent=(cfg.connection_status||'not_connected').replaceAll('_',' ');$('walletLowAlert').value=cfg.low_balance_alert??10000;$('walletMaxAuto').value=cfg.max_auto_payment??0;$('walletAutoEnabled').checked=!!cfg.automatic_payments_enabled;$('walletAutoEnabled').disabled=cfg.connection_status!=='connected';$('partnerBalance').value=cfg.cached_wallet_balance==null?'Not synced — API connection required':money(cfg.cached_wallet_balance);}
+ $('walletJobGroup').innerHTML=groups.map(g=>'<option value="'+g.id+'">'+esc(g.package_code)+' · '+esc(g.status)+'</option>').join('')||'<option value="">No fulfilment groups</option>';
+ const jobs=await sb.from('jm_delivery_payment_jobs').select('id,group_id,partner_name,quote_amount,quote_reference,status,partner_payment_reference,created_at').order('created_at',{ascending:false}).limit(100);
+ if(jobs.error){$('walletJobs').textContent=jobs.error.message;return;}
+ $('walletJobs').innerHTML=(jobs.data||[]).length?'<div class="table-wrap"><table><thead><tr><th>Created</th><th>Group</th><th>Quote</th><th>Status</th><th>Reference</th></tr></thead><tbody>'+(jobs.data||[]).map(j=>'<tr><td>'+new Date(j.created_at).toLocaleString()+'</td><td>'+esc((groups.find(g=>g.id===j.group_id)||{}).package_code||j.group_id)+'</td><td>'+money(j.quote_amount)+'</td><td>'+esc(j.status.replaceAll('_',' '))+'</td><td>'+esc(j.partner_payment_reference||j.quote_reference||'—')+'</td></tr>').join('')+'</tbody></table></div>':'No delivery payment requests recorded yet.';
+}
+$('saveWalletSettings').onclick=async()=>{
+ const s=await sb.from('jm_delivery_partner_settings').select('id').limit(1).maybeSingle();
+ if(s.error||!s.data){$('walletSettingsMsg').textContent='Could not find partner settings.';return;}
+ const user=(await sb.auth.getUser()).data.user;
+ const payload={low_balance_alert:Number($('walletLowAlert').value||0),max_auto_payment:Number($('walletMaxAuto').value||0),automatic_payments_enabled:$('walletAutoEnabled').checked,updated_by:user?.id||null};
+ const u=await sb.from('jm_delivery_partner_settings').update(payload).eq('id',s.data.id);
+ $('walletSettingsMsg').textContent=u.error?u.error.message:'Wallet limits saved. Automatic payment remains locked until partner API verification.';
+ await loadWallet();
+};
+$('createWalletJob').onclick=async()=>{
+ const group=$('walletJobGroup').value,amount=Number($('walletQuoteAmount').value),ref=$('walletQuoteRef').value.trim();
+ if(!group||!Number.isFinite(amount)||amount<=0||!ref){$('walletJobMsg').textContent='Choose a group, enter the actual quote and partner reference.';return;}
+ const user=(await sb.auth.getUser()).data.user;
+ const row={group_id:group,partner_name:$('partnerName').value,quote_amount:amount,quote_reference:ref,status:'awaiting_partner_api',idempotency_key:'jm-delivery-'+crypto.randomUUID(),requested_by:user?.id||null};
+ const r=await sb.from('jm_delivery_payment_jobs').insert(row);
+ $('walletJobMsg').textContent=r.error?r.error.message:'Payment request recorded. No money has been deducted.';
+ if(!r.error){$('walletQuoteAmount').value='';$('walletQuoteRef').value='';await loadWallet();}
+};
+
 async function loadCosts(){const id=$('costGroup').value;if(!id){$('costList').textContent='No group selected.';return;}const {data,error}=await sb.from('jm_logistics_cost_entries').select('*').eq('group_id',id).order('created_at',{ascending:false});if(error){$('costList').textContent=error.message;return;}$('costList').innerHTML=(data||[]).length?'<div class="table-wrap"><table><thead><tr><th>Type</th><th>Amount</th><th>Status</th><th>Note</th></tr></thead><tbody>'+(data||[]).map(x=>'<tr><td>'+esc(x.cost_type.replaceAll('_',' '))+'</td><td>'+money(x.amount)+'</td><td>'+esc(x.paid_status)+'</td><td>'+esc(x.note||'—')+'</td></tr>').join('')+'</tbody></table></div>':'No cost records yet.';}
 $('costGroup').addEventListener('change',loadCosts);
 sb.auth.onAuthStateChange((_event,session)=>{if(!session){$('app').classList.add('hidden');$('login').classList.remove('hidden');}});
