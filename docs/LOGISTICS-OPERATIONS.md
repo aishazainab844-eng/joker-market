@@ -13,6 +13,8 @@
   - `jm_fulfillment_groups`: one consolidation group per paid marketplace checkout.
   - `jm_fulfillment_parcels`: separate inbound parcel record for each seller order in the checkout.
   - `jm_logistics_cost_entries`: itemised partner costs, buyer delivery contribution, and Joker Market subsidy records.
+  - `jm_delivery_partner_settings`: partner connection state, automatic-payment switch, per-delivery cap, low-balance alert, and cached wallet balance (balance remains blank until partner API sync).
+  - `jm_delivery_payment_jobs`: idempotent delivery payment requests and partner references/statuses. Admin-only RLS is enabled.
 - Creation RPC: `jm_admin_create_fulfillment_group(p_checkout_id)`; requires admin role and a verified paid checkout, and creates parcel records from the checkout's seller orders.
 
 ## Operating safeguards
@@ -24,7 +26,9 @@
 - Multi-seller consolidation must be enabled operationally only after the warehouse confirms it can receive, identify, inspect, combine, and dispatch different sellers' products under an agreed Joker Market process.
 
 ## Not yet connected
-- Movnn API/webhook integration.
+- Movnn API/webhook integration and live wallet-balance sync.
+- Automatic payment execution is intentionally locked while the partner is `not_connected`; the database rejects queued/processing/paid jobs unless a verified connected state, enabled switch, and payment cap are present.
+- The dashboard can record a partner quote and payment request for audit, but it does not debit money.
 - Automated live delivery quotes and booking.
 - Warehouse proof-of-receipt image uploads.
 - Buyer-facing multi-parcel tracking presentation.
@@ -36,5 +40,6 @@
 3. Create one group and verify each seller order creates one parcel.
 4. Update inbound tracking, received quantity, inspection result, group status, and outbound tracking.
 5. Record partner cost, buyer contribution, and subsidy; verify totals and subsidy cap.
-6. Confirm seller wallet balances and existing order/payment states are unchanged.
-7. Perform a physical test only after a signed partner agreement and a written quotation.
+6. Open **Partner wallet & auto-pay**; verify Movnn shows `not connected`, automatic payments are disabled, wallet balance is unsynced, and a quoted request is recorded without a debit.
+7. Confirm seller wallet balances and existing order/payment states are unchanged.
+8. Perform a physical test only after a signed partner agreement and a written quotation.
