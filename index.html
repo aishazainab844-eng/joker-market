@@ -920,6 +920,7 @@ function showPage(id) {
   el("buyerBottom").hidden=!["home","cart","account","auth","support"].includes(id)|| (id==="account"&&sellerAccess);
   if (id === "aiCommand") loadCloudOperations();
   if (id === "supportDesk") loadSupportInbox();
+  if (id === "support") loadMySupportConversations();
   if (id === "cart" || id === "checkout") renderCart();
   if (id === "account") { refreshAccount(); jmLoadRegionPreferences(); }
   if (id === "admin") {
@@ -1894,7 +1895,7 @@ async function loadSupportInbox(){
    b.textContent=customer+" · "+t.subject+" · "+t.status+" · "+new Date(t.updated_at||t.created_at).toLocaleString();
    b.onclick=()=>openSupportDeskTicket(t.id);list.append(b);
   }
-  status.textContent=(tickets||[]).length+" conversation(s) · "+(isManager?"Manager view":"Assigned to you");
+  status.textContent=(tickets||[]).length+" conversation(s) · "+(isManager?"Manager view":"Signed in internally as "+(agent?.agent_name||"Support Agent"));
   if(isManager)await loadSupportAgents();
  }catch(e){status.textContent="Could not load support inbox. Check staff access and try again.";}
 }
