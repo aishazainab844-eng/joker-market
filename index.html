@@ -881,7 +881,7 @@ function naira(value) {
 function showPage(id) {
   const page = el(id);
   if (!page) return;
-  if(id==="supportDesk"&&!adminAccess){if(!currentUser){showPage("auth");return;}db.from("support_agents").select("user_id").eq("user_id",currentUser.id).eq("active",true).maybeSingle().then(({data})=>{if(data){showPage("supportDesk");loadSupportInbox();}else{showPage("support");}});return;}
+  if(id==="supportDesk"&&!adminAccess&&!jmSupportStaffAccess){if(!currentUser){showPage("auth");return;}db.from("support_agents").select("user_id").eq("user_id",currentUser.id).eq("active",true).maybeSingle().then(({data})=>{if(data){jmSupportStaffAccess=true;showPage("supportDesk");}else{showPage("support");}});return;}
   if ((id === "admin" || id === "aiCommand" || id === "adminTools") && !adminAccess) {
     showPage(currentUser ? "account" : "auth");
     if (!currentUser) showMessage("authNotice", "Sign in with your admin account.");
@@ -1838,6 +1838,7 @@ async function setAdminAdDecision(id,decision){
  await loadAdminAdvertising();
 }
 
+let jmSupportStaffAccess=false;
 let jmActiveSupportTicket=null;
 let jmSupportAgentCache=[];
 async function loadSupportInbox(){
