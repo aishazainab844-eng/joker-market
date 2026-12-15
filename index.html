@@ -1492,7 +1492,7 @@ async function loadSellerPromotions(){
   campaignList.textContent="Loading campaigns…";
   const [products,campaigns]=await Promise.all([
     db.from("products").select("id,name,price").eq("seller_id",uid).eq("status","approved").order("created_at",{ascending:false}).limit(100),
-    db.from("jm_seller_ad_campaigns").select("id,product_id,campaign_type,budget,duration_days,status,payment_status,created_at").eq("seller_id",uid).order("created_at",{ascending:false}).limit(50)
+    db.from("jm_seller_ad_campaigns").select("id,product_id,campaign_type,budget,duration_days,status,payment_status,payment_reference,created_at").eq("seller_id",uid).order("created_at",{ascending:false}).limit(50)
   ]);
   if(currentUser?.id!==uid)return;
   if(products.error){productSelect.innerHTML='<option value="">Products unavailable</option>';}
@@ -1505,7 +1505,23 @@ async function loadSellerPromotions(){
   const rows=campaigns.data||[];
   el("sellerAdCampaignCount").textContent=String(rows.length);
   el("sellerAdLiveCount").textContent=String(rows.filter(c=>c.status==="active"&&c.payment_status==="paid").length);
-  campaignList.innerHTML=rows.map(c=>'<div class="seller-list-row"><strong>'+escapeHtml(c.campaign_type==="homepage_feature"?"Homepage feature":"Sponsored product")+'</strong><small>Budget: '+naira(c.budget)+' · '+Number(c.duration_days)+' day(s)</small><small>Status: '+escapeHtml(c.status)+' · Payment: '+escapeHtml(c.payment_status)+'</small><small>Campaign ID: '+escapeHtml(c.id.slice(0,8).toUpperCase())+'</small></div>').join("")||"You have not created a promotion draft yet.";
+  campaignList.innerHTML=rows.map(c=>{
+    const action=["unpaid","failed"].includes(c.payment_status)&&c.status==="draft" ? '<button type="button" onclick="startSellerAdPayment(\''+escapeHtml(c.id)+'\')">Pay with Paystack</button>' : c.payment_status==="pending" ? '<small>Payment verification pending. Do not pay again yet.</small>' : "";
+    return '<div class="seller-list-row"><strong>'+escapeHtml(c.campaign_type==="homepage_feature"?"Homepage feature":"Sponsored product")+'</strong><small>Budget: '+naira(c.budget)+' · '+Number(c.duration_days)+' day(s)</small><small>Status: '+escapeHtml(c.status)+' · Payment: '+escapeHtml(c.payment_status)+'</small><small>Campaign ID: '+escapeHtml(c.id.slice(0,8).toUpperCase())+'</small>'+action+'</div>';
+  }).join("")||"You have not created a promotion draft yet.";
+}
+async function startSellerAdPayment(campaignId){
+ if(!currentUser||!sellerAccess)return;
+ const notice=el("sellerAdNotice");
+ notice.textContent="Connecting securely to Paystack…";
+ try{
+  const {data:sessionData}=await db.auth.getSession();
+  const token=sessionData?.session?.access_token;
+  if(!token)throw new Error("Please sign in again.");
+  const {data,error}=await db.functions.invoke("jm-advertising-payments",{body:{action:"create_checkout",campaign_id:campaignId},headers:{Authorization:"Bearer "+token}});
+  if(error||!data?.authorization_url)throw new Error(data?.error||error?.message||"Payment checkout unavailable.");
+  window.location.assign(data.authorization_url);
+ }catch(error){notice.textContent=error.message||"Could not start payment. No payment was taken.";await loadSellerPromotions();}
 }
 async function submitSellerPromotion(event){
   event?.preventDefault();
@@ -1815,7 +1831,7 @@ function jumpAdmin(id, button) {
   document.querySelector(".admin-menu-toggle").setAttribute("aria-expanded", "false");
   const target = el(id);
   if (!target) return;
-  if(target.closest("#admin")){selectAdminView(id);window.scrollTo(0,0);}else target.scrollIntoView({ block: "start" });
+  if(target.closest("#admin")){selectAdminView(id);window.scrollTo(0,0);if(id==="adminAdvertising")loadAdminAdvertising();}else target.scrollIntoView({ block: "start" });
   if(id === "dropTools") target.focus({preventScroll:true});
 }
 
