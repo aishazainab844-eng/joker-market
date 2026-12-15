@@ -669,7 +669,7 @@ main{max-width:1240px!important;margin:14px auto!important;padding:0 14px}
 </div></div>
 <div class="jm-help-panel"><h3>Chat with Joker AI</h3><p class="jm-help-muted">Ask a question and get guidance. Sign in if you need help checking your own order. Never share your password, PIN or OTP.</p><div class="jm-help-chat"><label for="customerSupportQuestion">How can we assist you?</label><input id="customerSupportQuestion" maxlength="1000" placeholder="For example: I paid but my order is not confirmed"><button id="customerSupportSend" type="button" onclick="askCustomerSupport()">Send to support</button><div id="customerSupportReply" aria-live="polite"></div></div><p class="jm-help-private">For account-specific order checks, sign in first. Payment and refund outcomes must be confirmed from provider records.</p></div>
 <div class="jm-help-panel" id="jmOfficialSupport"><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div style="width:46px;height:46px;border-radius:14px;background:#eaf1ff;color:#2459a6;display:grid;place-items:center;font-size:23px">🏬</div><div><h3 style="margin:0">Joker Market</h3><div class="jm-help-muted">Official Customer Support · One company identity</div></div></div><p class="jm-help-muted">AI and our support team use the same Joker Market profile. If a team member joins, your conversation will still appear as Joker Market.</p><label for="jmHumanSupportMessage">Need a person to help?</label><textarea id="jmHumanSupportMessage" maxlength="3000" rows="3" style="width:100%;box-sizing:border-box;border:1px solid #cfdcd2;border-radius:11px;padding:12px;margin:8px 0" placeholder="Tell Joker Market what happened. Do not include your password, PIN or OTP."></textarea><button id="jmCreateSupportTicket" type="button" onclick="createJokerSupportTicket()" style="width:100%;min-height:48px;background:#176344;color:#fff;border:0;border-radius:11px;font-weight:800">Start conversation with Joker Market</button><div id="jmSupportTicketNotice" role="status" aria-live="polite" class="jm-help-muted" style="margin-top:10px"></div></div>
-<div class="jm-help-panel"><h3>Quick answers</h3><p class="jm-help-muted">Common questions about shopping on Joker Market.</p>
+<div class="jm-help-panel" id="jmMySupportPanel"><h3>My Joker Market conversations</h3><p class="jm-help-muted">Continue your support conversation here. Our team replies as Joker Market.</p><button type="button" onclick="loadMySupportConversations()">Refresh conversations</button><div id="jmMySupportList"></div><div id="jmMySupportThread" style="margin-top:10px"></div><textarea id="jmMySupportReply" rows="3" maxlength="3000" placeholder="Reply to Joker Market…" style="display:none;width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccd7d0;border-radius:10px"></textarea><button id="jmMySupportSend" type="button" onclick="sendMySupportMessage()" style="display:none">Send reply</button></div><div class="jm-help-panel"><h3>Quick answers</h3><p class="jm-help-muted">Common questions about shopping on Joker Market.</p>
 <details><summary>How do I track my order?</summary><p>Sign in, open Account and check My orders for the latest payment and delivery information.</p><button type="button" onclick="showPage('account');if(currentUser)loadMyOrders()">Open My orders</button></details>
 <details><summary>How do I know if my payment went through?</summary><p>Check the payment status under My orders. If you were debited but the order is not confirmed, contact support with your order reference. Do not send your PIN or OTP.</p></details>
 <details><summary>How do I become a seller?</summary><p>Open Account and submit the seller application. Joker Market reviews applications before sellers can list products.</p><button type="button" onclick="showPage('account')">Open Account</button></details>
@@ -734,9 +734,36 @@ async function createJokerSupportTicket(){
   if(ticketError)throw ticketError;
   const {error:messageError}=await db.from("support_messages").insert({ticket_id:ticket.id,sender_id:userId,message});
   if(messageError)throw messageError;
-  input.value="";notice.textContent="Your conversation has been opened with Joker Market. Reference: "+ticket.id.slice(0,8).toUpperCase()+". Our authorised support team can continue from the same conversation.";
+  input.value="";notice.textContent="Your conversation has been opened with Joker Market. Reference: "+ticket.id.slice(0,8).toUpperCase()+". Our authorised support team can continue from the same conversation.";jmCustomerTicketId=ticket.id;await loadMySupportConversations();await openMySupportConversation(ticket.id);
  }catch(e){notice.textContent="We couldn't open the conversation. Please try again or sign in again.";}
  finally{button.disabled=false;}
+}
+
+let jmCustomerTicketId=null;
+async function loadMySupportConversations(){
+ const host=el("jmMySupportList");if(!host)return;host.textContent="Loading…";
+ if(!currentUser){host.textContent="Sign in to view your support conversations.";return;}
+ const {data,error}=await db.from("support_tickets").select("id,subject,status,created_at,updated_at").eq("user_id",currentUser.id).order("updated_at",{ascending:false}).limit(30);
+ if(error){host.textContent="Could not load conversations.";return;}
+ host.replaceChildren();
+ if(!data?.length){host.textContent="You have no support conversations yet.";return;}
+ data.forEach(t=>{const b=document.createElement("button");b.type="button";b.style.cssText="display:block;width:100%;text-align:left;padding:10px;margin:5px 0;border:1px solid #dce5df;border-radius:10px;background:#fff";b.textContent=t.subject+" · "+t.status+" · "+t.id.slice(0,8).toUpperCase();b.onclick=()=>openMySupportConversation(t.id);host.append(b);});
+}
+async function openMySupportConversation(id){
+ jmCustomerTicketId=id;const host=el("jmMySupportThread");host.textContent="Loading conversation…";
+ const {data,error}=await db.from("support_messages").select("sender_id,message,created_at").eq("ticket_id",id).order("created_at",{ascending:true});
+ if(error){host.textContent="This conversation is unavailable.";return;}
+ host.replaceChildren();
+ for(const m of data||[]){const box=document.createElement("div");box.style.cssText="padding:10px;margin:7px 0;border-radius:10px;background:"+(m.sender_id===currentUser.id?"#eaf1ff":"#f1f6f2");
+ const who=document.createElement("strong");who.textContent=m.sender_id===currentUser.id?"You":"Joker Market";
+ const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=m.message;
+ const time=document.createElement("small");time.textContent=new Date(m.created_at).toLocaleString();box.append(who,body,time);host.append(box);}
+ el("jmMySupportReply").style.display="block";el("jmMySupportSend").style.display="block";
+}
+async function sendMySupportMessage(){
+ if(!jmCustomerTicketId||!currentUser)return;const input=el("jmMySupportReply"),message=input.value.trim();if(!message)return;
+ const {error}=await db.from("support_messages").insert({ticket_id:jmCustomerTicketId,sender_id:currentUser.id,message});
+ if(error){alert("Your reply could not be sent. Please try again.");return;}input.value="";await openMySupportConversation(jmCustomerTicketId);
 }
 async function askCustomerSupport(){
 const input=document.getElementById("customerSupportQuestion"),out=document.getElementById("customerSupportReply"),btn=document.getElementById("customerSupportSend");
