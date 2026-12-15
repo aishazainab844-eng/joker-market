@@ -1049,6 +1049,8 @@ async function afterLogin() {
   el("signInNav").classList.add("hidden");
   el("signOutNav").classList.remove("hidden");
   el("adminNav").classList.toggle("hidden", !adminAccess);
+  const {data:jmAgentNav}=await db.from("support_agents").select("user_id").eq("user_id",currentUser.id).eq("active",true).maybeSingle();
+  el("supportDeskNav").classList.toggle("hidden", !adminAccess && !jmAgentNav);
   refreshAccount();
   showPage(adminAccess ? "admin" : sellerAccess || isSellerPortal() ? "account" : "home");
   await loadProducts();
@@ -1067,6 +1069,8 @@ async function signOut() {
   el("signInNav").classList.remove("hidden");
   el("signOutNav").classList.add("hidden");
   el("adminNav").classList.add("hidden");
+  el("supportDeskNav").classList.add("hidden");
+  jmSupportStaffAccess=false;
   refreshAccount();
   showPage("home");
 }
