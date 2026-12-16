@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#173578">
+<title>Joker Market · Refund Review</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f5f9}*{box-sizing:border-box}body{margin:0}header{background:#173578;color:#fff;padding:18px 16px}header b{font-size:19px}header small{display:block;color:#dbe5ff;margin-top:5px}main{max-width:900px;margin:20px auto;padding:0 14px}.card{background:#fff;border:1px solid #e2e6ef;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 4px 16px #12254a0a}h1{font-size:24px;margin:0 0 6px}.muted{color:#687386;font-size:13px}.notice{padding:12px;border-radius:9px;background:#fff6db;color:#624b12;margin:12px 0;font-size:13px}.error{background:#ffe9e7;color:#9d211b}.success{background:#e6f7ed;color:#17633a}input,textarea{width:100%;padding:12px;border:1px solid #cfd6e3;border-radius:8px;margin:7px 0 12px;font:inherit}button{border:0;border-radius:9px;padding:12px 15px;background:#2454e6;color:#fff;font-weight:700;min-height:44px;cursor:pointer}button:disabled{opacity:.5}button.secondary{background:#e9edf5;color:#172033}button.danger{background:#a72c32}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.meta div{background:#f6f7fa;border-radius:8px;padding:9px;min-width:0;overflow-wrap:anywhere}.meta small{display:block;color:#687386;font-size:11px;margin-bottom:4px}.status{display:inline-block;padding:6px 10px;border-radius:20px;background:#eef1f6;font-size:12px;font-weight:700}.status.requested{background:#fff1d2;color:#765100}.status.processed{background:#e4f6eb;color:#17633a}.status.failed,.status.rejected{background:#ffe9e7;color:#9d211b}.hidden{display:none!important}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.empty{text-align:center;padding:30px;color:#687386}@media(max-width:520px){.meta{grid-template-columns:1fr 1fr}main{margin:12px auto}.card{padding:13px}}
+</style></head>
+<body>
+<header><b>JOKER MARKET</b><small>Admin Centre · Refund review · Test Mode</small></header>
+<main>
+<section id="login" class="card"><h1>Administrator sign in</h1><p class="muted">Use your existing Joker Market administrator account.</p><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Admin email"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"><button id="signin">Sign in</button><p id="authMsg" class="muted" role="status">Checking your session…</p></section>
+<section id="workspace" class="hidden">
+<div class="card"><div class="top"><div><h1>Refund requests</h1><p class="muted">Review requests and track Paystack status.</p></div><div class="actions" style="margin:0"><button id="refresh" class="secondary">Refresh</button><button id="logout" class="secondary">Sign out</button></div></div><div class="notice">TEST MODE ONLY. Approving a request sends a refund request to Paystack Test Mode. “Pending” or “Processing” does not mean the customer has received money.</div><p id="queueMsg" class="muted" role="status">Loading refund queue…</p></div>
+<div id="requests"></div>
+</section>
+</main>
+<script>
+const SUPABASE_URL="https://baltrslbppelnbqatrhf.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_71eJDX8BRV3ymfsdDaminQ_NKxCrPaI";
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const el=id=>document.getElementById(id);
+const money=k=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(k||0)/100);
+function safe(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function check(){
+ el("workspace").classList.add("hidden");el("login").classList.remove("hidden");
+ const {data}=await db.auth.getUser();
+ if(!data.user){el("authMsg").textContent="Sign in with your admin account.";return;}
+ const r=await db.rpc("is_admin");
+ if(r.error||r.data!==true){el("authMsg").textContent="Administrator access required.";return;}
+ el("login").classList.add("hidden");el("workspace").classList.remove("hidden");await load();
+}
+el("signin").onclick=async()=>{el("signin").disabled=true;try{const r=await db.auth.signInWithPassword({email:el("email").value.trim(),password:el("password").value});el("password").value="";if(r.error)throw r.error;await check();}catch(e){el("authMsg").textContent=e.message;}finally{el("signin").disabled=false;}};
+el("logout").onclick=async()=>{await db.auth.signOut();el("requests").innerHTML="";await check();};
+el("refresh").onclick=load;
+async function call(method,body){
+ const {data:{session}}=await db.auth.getSession();if(!session)throw Error("Please sign in again.");
+ const r=await fetch(SUPABASE_URL+"/functions/v1/joker-admin-refunds",{method,headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":"Bearer "+session.access_token},body:body?JSON.stringify(body):undefined});
+ const j=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok)throw Error(j.error||"Request failed");return j;
+}
+async function load(){
+ el("queueMsg").textContent="Loading refund queue…";el("requests").innerHTML="";
+ try{const data=await call("GET");const rows=data.requests||[];el("queueMsg").textContent=rows.length?rows.length+" refund request(s)":"No refund requests yet.";if(!rows.length){el("requests").innerHTML='<div class="card empty">No refund requests have been submitted.</div>';return;}
+ el("requests").innerHTML=rows.map(r=>{const o=r.order||{};const pending=r.status==="requested";return '<article class="card"><div class="top"><strong>Refund request</strong><span class="status '+safe(r.status)+'">'+safe(r.status.replaceAll("_"," "))+'</span></div><div class="meta"><div><small>Amount requested</small><b>'+money(r.amount_kobo)+'</b></div><div><small>Product / order</small><b>'+safe(o.product_name||r.order_id)+'</b></div><div><small>Order total</small><b>'+money(Math.round(Number(o.total_paid||0)*100))+'</b></div><div><small>Payment status</small><b>'+safe(o.payment_status||"—")+'</b></div><div><small>Transaction reference</small>'+safe(r.provider_transaction_reference)+'</div><div><small>Paystack refund reference</small>'+safe(r.provider_refund_reference||"Not assigned")+'</div><div><small>Reason</small>'+safe(r.reason)+'</div><div><small>Customer note</small>'+safe(r.customer_note||"—")+'</div></div>'+(r.failure_reason?'<p class="notice error">'+safe(r.failure_reason)+'</p>':"")+(pending?'<label for="note-'+safe(r.id)+'">Admin note (optional)</label><textarea id="note-'+safe(r.id)+'" rows="2" placeholder="Add a review note"></textarea><div class="actions"><button data-action="approve" data-id="'+safe(r.id)+'">Approve test refund</button><button class="danger" data-action="reject" data-id="'+safe(r.id)+'">Reject request</button></div>':"")+'</article>';}).join("");
+ }catch(e){el("queueMsg").textContent=e.message;el("queueMsg").className="muted error";}
+}
+el("requests").addEventListener("click",async ev=>{const b=ev.target.closest("button[data-action]");if(!b)return;const action=b.dataset.action,id=b.dataset.id;const note=el("note-"+id)?.value||"";if(action==="approve"&&!confirm("Approve this refund in Paystack TEST MODE? This sends the refund request to Paystack."))return;if(action==="reject"&&!confirm("Reject this refund request? No refund will be sent."))return;b.disabled=true;try{const r=await call("POST",{request_id:id,action,admin_note:note});alert(r.message||"Request updated. Status: "+(r.status||"updated"));await load();}catch(e){alert(e.message);b.disabled=false;await load();}});
+check().catch(e=>{el("authMsg").textContent="Unable to verify administrator access.";});
+</script></body></html>
